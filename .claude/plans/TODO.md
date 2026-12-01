@@ -76,6 +76,7 @@ recommendation. Listed on 2026-11-25.
 | #90 | Excerpt, idiomatic: `Slides.is(s, :Slide) => ...`, `src/slides.atm:296`, one test for every type and tag | shown 2026-11-27; approved 2026-11-27 |
 | #91 | Excerpt, bad: the first branch of `Slides.is`, the type names written by hand (`T == :string` or ...); a node tagged `:table` would collide | shown 2026-11-27; of the language: no test for "a type name". #92: (a) kept as it is, the collision written in doc/design.md |
 | #92 | What to do with #91? | answered 2026-11-27: (a) keep it, and note in doc/design.md that no tag may be a type name |
+| #93 | `iter.fields` is on ia-atmos/lang main (7e7778c, from #81): bump `LANG_SHA` and use it in `Slides.check_fields`? | open: the author only took note (2026-12-01) |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
