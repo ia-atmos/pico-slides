@@ -88,6 +88,7 @@ recommendation. Listed on 2026-11-25.
 | #102 | The new command line of atmos (lang a4c48e5: no -t, --build, ATMOS_*) | answered 2026-12-02: (a) now; done: `--test`, `build=` in the .cfg files, `slides --debug=<list>` passed as it is, `tst/run.sh --asan`; lang e72c4cb5 |
 | #103 | Excerpt, idiomatic: `src/main.cfg`, what the build needs as data beside the program | shown 2026-12-02; acknowledged |
 | #104 | Excerpt, bad: `$debug` repeated in 4 calls of `tst/run.sh`; a new call may forget it | shown 2026-12-02; acknowledged; of the port (one function to run `../slides`) |
+| #105 | The new rule of atmos (lang 56abc1b, atmos-lang#178, the author #179): a name is declared once in a block and its inner blocks | done 2026-12-02: `place` (`rx, ry` inside the if), the plain line of rich text (`row`, `w`); `kind` was already `seg` (#101); lang 56abc1b1 |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.

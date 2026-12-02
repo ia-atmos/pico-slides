@@ -411,8 +411,8 @@ func shrink (R, p) {
 ;; box, and to the horizontal part of the anchor that was used.
 func place (R, bw, bh, rect, anchor, def) {
     if rect && (rect.x != nil) {
-        val ax, ay = anc(rect.anchor)
-        return R.x + rect.x*R.w - ax*bw, R.y + rect.y*R.h - ay*bh, ax
+        val rx, ry = anc(rect.anchor)
+        return R.x + rect.x*R.w - rx*bw, R.y + rect.y*R.h - ry*bh, rx
     }
     val ax, ay = anc(anchor || def)
     return R.x + ax*(R.w-bw), R.y + ay*(R.h-bh), ax
@@ -663,15 +663,15 @@ func rich (str, st, h, maxw) {
         val segs = rich_parse(pars@i)
         if !st.wrap {
             ;; the line as written
-            val runs = []
-            var x = 0
+            val row = []
+            var w = 0
             loop j in #segs {
                 val g = segs@j
                 val fn = rich_font(st, g.k)
-                set runs@+ = [ s=g.s, fn=fn, dx=x ]
-                set x = x + tw(fn, pt, g.s)
+                set row@+ = [ s=g.s, fn=fn, dx=w ]
+                set w = w + tw(fn, pt, g.s)
             }
-            set out.lines@+ = [ runs=runs, w=x, dx=0 ]
+            set out.lines@+ = [ runs=row, w=w, dx=0 ]
             skip
         }
         ;; the words, each a list of pieces of one font, and the
