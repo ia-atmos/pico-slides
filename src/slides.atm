@@ -1,11 +1,16 @@
 ;; pico-slides: a presentation is a table, played by tasks.
 ;;
-;; The format of the table is in `doc/design.md`. This file has three
-;; parts, all in the table `Slides`:
+;; The format of the table is in `doc/design.md`. This file is a closed
+;; module, whose value is the table at its end, with what the program
+;; uses (`val Slides = import "slides.atm"`):
 ;;
-;;   Slides.check(doc)       validates a document (no pico needed)
-;;   Slides.layout(doc)      resolves every slide into a tree of frames
-;;   Slides.Play(doc)        a task that shows the document, with keys
+;;   check(doc)           validates a document (no pico needed)
+;;   layout(doc, w, h)    resolves every slide into a tree of frames
+;;   Play(doc, fit)       a task that shows the document, with keys
+;;   Export(doc, prefix)  a task that saves each slide as an image
+;;   dflt                 the defaults (the size of the window)
+;;
+;; Every other name of this file is its own.
 ;;
 ;; A frame is a rectangle of the world, with what is drawn in it, and the
 ;; frames inside it. The layout measures in the pixels of the world as
@@ -13,171 +18,25 @@
 ;; with the anchors of pico, so that the world may change its size with
 ;; no new layout (#71). A task draws each frame.
 
-pin Slides = [
-    pts = [],           ;; cache: font -> line height -> point size
-    kind = [],          ;; the kinds of values of a field (see CHECK)
-    ;; defaults (provisional, see doc/design.md)
-    dflt = [
-        fg    = :black,
-        bg    = :white,
-        size  = 0.05,   ;; height of a line, fraction of the slide height
-        pad   = 0.04,   ;; margin of a slide
-        gap   = 0.02,   ;; space between the children of a composite
-        border = 0.004, ;; the width of the border of a :Box
-        title = 1.5,    ;; size of a title, relative to the size of the text
-        win   = [w=960, h=540],
-    ],
+pin pts  = []           ;; cache: font -> line height -> point size
+pin kind = []           ;; the kinds of values of a field (see CHECK)
+
+;; defaults (provisional, see doc/design.md)
+pin dflt = [
+    fg    = :black,
+    bg    = :white,
+    size  = 0.05,   ;; height of a line, fraction of the slide height
+    pad   = 0.04,   ;; margin of a slide
+    gap   = 0.02,   ;; space between the children of a composite
+    border = 0.004, ;; the width of the border of a :Box
+    title = 1.5,    ;; size of a title, relative to the size of the text
+    win   = [w=960, h=540],
 ]
-
-;; ------------------------------------------------------------------------
-;; ERRORS
-;; ------------------------------------------------------------------------
-
-func Slides.err (loc, msg) {
-    throw "slides : " ++ loc ++ " : " ++ msg
-}
-
-;; the place of the child `i` of the node at `loc`, for messages
-func Slides.sub (loc, i, k) {
-    val tag = if Slides.is(k, :table) => tostring(k.tag) => "text"
-    loc ++ " > " ++ i ++ ":" ++ tag
-}
-
-;; `v` is of the type `T` (:string, :number, :boolean, or :table), or a
-;; node tagged `T` or a subtype of it. A string is a :text: it is the
-;; short form of `:text [...]`, and it is no other tag.
-func Slides.is (v, T) {
-    ifs {
-        (T == :string) || (T == :number) || (T == :boolean) || (T == :table) => {
-            type(v) == T
-        }
-        type(v) == :string => (T == :text)
-        type(v) == :table  => (v ?? T)
-        else => false
-    }
-}
-
-;; ------------------------------------------------------------------------
-;; CHECK
-;; ------------------------------------------------------------------------
-
-func Slides.is_anchor (a) {
-    if Slides.is(a, :string) {
-        (a==:C) || (a==:N) || (a==:S) || (a==:W) || (a==:E) ||
-            (a==:NW) || (a==:NE) || (a==:SW) || (a==:SE)
-    } else {
-        Slides.is(a, :table) && Slides.is(a.x, :number) && Slides.is(a.y, :number)
-    }
-}
-
-func Slides.bad (loc, name, what) {
-    Slides.err(loc, "invalid " ++ name ++ " : expected " ++ what)
-}
-
-;; The kinds of values that a field takes: each is a function that
-;; raises an error if the value `v` of the field `name` is not of it.
-
-func Slides.kind.bool (loc, name, v) {
-    if !Slides.is(v, :boolean) {
-        Slides.bad(loc, name, "true or false")
-    }
-}
-
-func Slides.kind.num (loc, name, v) {
-    if !(Slides.is(v, :number) && (v >= 0)) {
-        Slides.bad(loc, name, "number")
-    }
-}
-
-func Slides.kind.pos (loc, name, v) {
-    if !(Slides.is(v, :number) && (v > 0)) {
-        Slides.bad(loc, name, "positive number")
-    }
-}
-
-func Slides.kind.str (loc, name, v) {
-    if !Slides.is(v, :string) {
-        Slides.bad(loc, name, "string")
-    }
-}
-
-func Slides.kind.file (loc, name, v) {
-    Slides.kind.str(loc, name, v)
-    if io.open(v) == nil {
-        Slides.err(loc, "invalid " ++ name ++ " : file not found : " ++ v)
-    }
-}
-
-func Slides.kind.color (loc, name, v) {
-    val ok = catch true {
-        pico.color.alpha(v, 0xFF)
-    }
-    if !ok {
-        Slides.bad(loc, name, "color")
-    }
-}
-
-func Slides.kind.anchor (loc, name, v) {
-    if !Slides.is_anchor(v) {
-        Slides.err(loc, "invalid " ++ name)
-    }
-}
-
-func Slides.kind.mark (loc, name, v) {
-    if !Slides.is(v, :string) {
-        Slides.bad(loc, name, ":dot, :none, :num, :alpha, or a string")
-    }
-}
-
-func Slides.kind.aspect (loc, name, v) {
-    if !(Slides.is(v, :table) && (#v == 2) && Slides.is(v@0, :number) && Slides.is(v@1, :number) &&
-         (v@0 > 0) && (v@1 > 0))
-    {
-        Slides.bad(loc, name, "[w, h]")
-    }
-}
-
-func Slides.kind.rect (loc, name, r) {
-    if !(Slides.is(r, :table) && (r@0 == '%')) {
-        Slides.bad(loc, name, "['%', ...]")
-    }
-    loop k,v in r {
-        ifs {
-            k == 0 => nil
-            k == :anchor => {
-                if !Slides.is_anchor(v) {
-                    Slides.err(loc, "invalid rect : invalid anchor")
-                }
-            }
-            (k==:x) || (k==:y) || (k==:w) || (k==:h) => {
-                if !Slides.is(v, :number) {
-                    Slides.err(loc, "invalid rect : expected number in " ++ k)
-                }
-            }
-            else => Slides.err(loc, "invalid rect : unknown field : " ++ tostring(k))
-        }
-    }
-    if (r.x == nil) != (r.y == nil) {
-        Slides.bad(loc, name, "both x and y, or none")
-    }
-    if ((r.w != nil) && (r.w <= 0)) || ((r.h != nil) && (r.h <= 0)) {
-        Slides.bad(loc, name, "positive w and h")
-    }
-}
-
-;; the title of a slide: a string, or a text with its own style
-func Slides.kind.title (loc, name, v) {
-    ifs {
-        Slides.is(v, :string) => nil
-        Slides.is(v, :text) => Slides.check_block(loc ++ " > title", v)
-        else => Slides.bad(loc, name, "string, :text, or :text.rich")
-    }
-}
 
 ;; The fields of each tag, each with its kind. A kind that is a table is
 ;; a group, as `color=[fg=, bg=]`, with the kind of each of its fields.
 ;; `common` is for all nodes, and `block` for all blocks.
-set Slides.fields = [
+pin fields = [
     common  = [
         color  = [ fg=:color, bg=:color ],
         font   = [ file=:file, size=:pos, bold=:file, italic=:file, mono=:file ],
@@ -192,7 +51,7 @@ set Slides.fields = [
 ]
 
 ;; the blocks, each with the fields that are only its own
-set Slides.blocks = [
+pin blocks = [
     Row   = [ anim=:bool ],
     Col   = [ anim=:bool ],
     List  = [ anim=:bool, mark=:mark ],
@@ -202,115 +61,260 @@ set Slides.blocks = [
     @("text.rich") = [],
 ]
 
-func Slides.check_group (loc, name, g, kinds) {
-    if !Slides.is(g, :table) {
-        Slides.bad(loc, name, "table")
+;; ------------------------------------------------------------------------
+;; ERRORS
+;; ------------------------------------------------------------------------
+
+func err (loc, msg) {
+    throw "slides : " ++ loc ++ " : " ++ msg
+}
+
+;; the place of the child `i` of the node at `loc`, for messages
+func sub (loc, i, k) {
+    val tag = if is(k, :table) => tostring(k.tag) => "text"
+    loc ++ " > " ++ i ++ ":" ++ tag
+}
+
+;; `v` is of the type `T` (:string, :number, :boolean, or :table), or a
+;; node tagged `T` or a subtype of it. A string is a :text: it is the
+;; short form of `:text [...]`, and it is no other tag.
+func is (v, T) {
+    ifs {
+        (T == :string) || (T == :number) || (T == :boolean) || (T == :table) => {
+            type(v) == T
+        }
+        type(v) == :string => (T == :text)
+        type(v) == :table  => (v ?? T)
+        else => false
+    }
+}
+
+;; ------------------------------------------------------------------------
+;; CHECK
+;; ------------------------------------------------------------------------
+
+func is_anchor (a) {
+    if is(a, :string) {
+        (a==:C) || (a==:N) || (a==:S) || (a==:W) || (a==:E) ||
+            (a==:NW) || (a==:NE) || (a==:SW) || (a==:SE)
+    } else {
+        is(a, :table) && is(a.x, :number) && is(a.y, :number)
+    }
+}
+
+func bad (loc, name, what) {
+    err(loc, "invalid " ++ name ++ " : expected " ++ what)
+}
+
+;; The kinds of values that a field takes: each is a function that
+;; raises an error if the value `v` of the field `name` is not of it.
+
+func kind.bool (loc, name, v) {
+    if !is(v, :boolean) {
+        bad(loc, name, "true or false")
+    }
+}
+
+func kind.num (loc, name, v) {
+    if !(is(v, :number) && (v >= 0)) {
+        bad(loc, name, "number")
+    }
+}
+
+func kind.pos (loc, name, v) {
+    if !(is(v, :number) && (v > 0)) {
+        bad(loc, name, "positive number")
+    }
+}
+
+func kind.str (loc, name, v) {
+    if !is(v, :string) {
+        bad(loc, name, "string")
+    }
+}
+
+func kind.file (loc, name, v) {
+    kind.str(loc, name, v)
+    if io.open(v) == nil {
+        err(loc, "invalid " ++ name ++ " : file not found : " ++ v)
+    }
+}
+
+func kind.color (loc, name, v) {
+    val ok = catch true {
+        pico.color.alpha(v, 0xFF)
+    }
+    if !ok {
+        bad(loc, name, "color")
+    }
+}
+
+func kind.anchor (loc, name, v) {
+    if !is_anchor(v) {
+        err(loc, "invalid " ++ name)
+    }
+}
+
+func kind.mark (loc, name, v) {
+    if !is(v, :string) {
+        bad(loc, name, ":dot, :none, :num, :alpha, or a string")
+    }
+}
+
+func kind.aspect (loc, name, v) {
+    if !(is(v, :table) && (#v == 2) && is(v@0, :number) && is(v@1, :number) &&
+         (v@0 > 0) && (v@1 > 0))
+    {
+        bad(loc, name, "[w, h]")
+    }
+}
+
+func kind.rect (loc, name, r) {
+    if !(is(r, :table) && (r@0 == '%')) {
+        bad(loc, name, "['%', ...]")
+    }
+    loop k,v in r {
+        ifs {
+            k == 0 => nil
+            k == :anchor => {
+                if !is_anchor(v) {
+                    err(loc, "invalid rect : invalid anchor")
+                }
+            }
+            (k==:x) || (k==:y) || (k==:w) || (k==:h) => {
+                if !is(v, :number) {
+                    err(loc, "invalid rect : expected number in " ++ k)
+                }
+            }
+            else => err(loc, "invalid rect : unknown field : " ++ tostring(k))
+        }
+    }
+    if (r.x == nil) != (r.y == nil) {
+        bad(loc, name, "both x and y, or none")
+    }
+    if ((r.w != nil) && (r.w <= 0)) || ((r.h != nil) && (r.h <= 0)) {
+        bad(loc, name, "positive w and h")
+    }
+}
+
+;; the title of a slide: a string, or a text with its own style
+func kind.title (loc, name, v) {
+    ifs {
+        is(v, :string) => nil
+        is(v, :text) => check_block(loc ++ " > title", v)
+        else => bad(loc, name, "string, :text, or :text.rich")
+    }
+}
+
+func check_group (loc, name, g, kinds) {
+    if !is(g, :table) {
+        bad(loc, name, "table")
     }
     loop k,v in g {
-        val kind = kinds@k
-        if kind == nil {
-            Slides.err(loc, "invalid " ++ name ++ " : unknown field : " ++ tostring(k))
+        val want = kinds@k
+        if want == nil {
+            err(loc, "invalid " ++ name ++ " : unknown field : " ++ tostring(k))
         }
-        val f = Slides.kind@kind
+        val f = kind@want
         f(loc, name ++ "." ++ k, v)
     }
 }
 
 ;; Checks the named fields of the node `n`: `own` has those of its tag,
 ;; and `block` tells if it also takes those of a block.
-func Slides.check_fields (loc, n, own, block) {
+func check_fields (loc, n, own, block) {
     loop k,v in n {
-        if Slides.is(k, :number) {
+        if is(k, :number) {
             skip
         }
-        val kind = own@k || (block && Slides.fields.block@k) || Slides.fields.common@k
+        val want = own@k || (block && fields.block@k) || fields.common@k
         ifs {
-            !kind => Slides.err(loc, "unknown field : " ++ tostring(k))
-            Slides.is(kind, :table) => Slides.check_group(loc, k, v, kind)
+            !want => err(loc, "unknown field : " ++ tostring(k))
+            is(want, :table) => check_group(loc, k, v, want)
             else => {
-                val f = Slides.kind@kind
+                val f = kind@want
                 f(loc, k, v)
             }
         }
     }
 }
 
-func Slides.check_text (loc, n) {
-    if (#n != 1) || !Slides.is(n@0, :string) {
-        Slides.err(loc, "expected a single string")
+func check_text (loc, n) {
+    if (#n != 1) || !is(n@0, :string) {
+        err(loc, "expected a single string")
     }
 }
 
-func Slides.check_kids (loc, n) {
+func check_kids (loc, n) {
     loop i in #n {
-        Slides.check_block(Slides.sub(loc, i, n@i), n@i)
+        check_block(sub(loc, i, n@i), n@i)
     }
 }
 
-func Slides.check_block (loc, n) {
-    if Slides.is(n, :string) {
+func check_block (loc, n) {
+    if is(n, :string) {
         return
     }
-    if !(Slides.is(n, :table) && Slides.is(n.tag, :string)) {
-        Slides.err(loc, "expected a block")
+    if !(is(n, :table) && is(n.tag, :string)) {
+        err(loc, "expected a block")
     }
-    val own = Slides.blocks@(n.tag)
+    val own = blocks@(n.tag)
     if own == nil {
-        Slides.err(loc, "unknown block : :" ++ n.tag)
+        err(loc, "unknown block : :" ++ n.tag)
     }
-    Slides.check_fields(loc, n, own, true)
+    check_fields(loc, n, own, true)
     ifs {
-        Slides.is(n, :text) => Slides.check_text(loc, n)
-        Slides.is(n, :image) => {
-            Slides.check_text(loc, n)
+        is(n, :text) => check_text(loc, n)
+        is(n, :image) => {
+            check_text(loc, n)
             if io.open(n@0) == nil {
-                Slides.err(loc, "file not found : " ++ n@0)
+                err(loc, "file not found : " ++ n@0)
             }
         }
-        Slides.is(n, :Box) => {
+        is(n, :Box) => {
             if #n != 1 {
-                Slides.err(loc, "expected a single block")
+                err(loc, "expected a single block")
             }
-            Slides.check_kids(loc, n)
+            check_kids(loc, n)
         }
-        else => Slides.check_kids(loc, n)
+        else => check_kids(loc, n)
     }
 }
 
-func Slides.check_slide (loc, n) {
-    Slides.check_fields(loc, n, Slides.fields.Slide, false)
-    Slides.check_kids(loc, n)
+func check_slide (loc, n) {
+    check_fields(loc, n, fields.Slide, false)
+    check_kids(loc, n)
 }
 
 ;; Validates the document: raises an error with the place of the first
 ;; problem. Evaluates to the number of slides.
-func Slides.check (doc) {
-    if !Slides.is(doc, :Slides) {
-        Slides.err("document", "expected :Slides [...]")
+func check (doc) {
+    if !is(doc, :Slides) {
+        err("document", "expected :Slides [...]")
     }
-    Slides.check_fields(":Slides", doc, Slides.fields.Slides, false)
+    check_fields(":Slides", doc, fields.Slides, false)
     var n = 0
     loop i in #doc {
         val s = doc@i
         ifs {
-            Slides.is(s, :Slide) => {
+            is(s, :Slide) => {
                 set n = n + 1
-                Slides.check_slide("slide " ++ n, s)
+                check_slide("slide " ++ n, s)
             }
-            Slides.is(s, :Section) => {
+            is(s, :Section) => {
                 val me = ":Slides > " ++ i ++ ":Section"
-                Slides.check_fields(me, s, Slides.fields.Section, false)
-                Slides.kind.str(me, "title", s.title)
+                check_fields(me, s, fields.Section, false)
+                kind.str(me, "title", s.title)
                 loop j in #s {
                     val ss = s@j
-                    if !Slides.is(ss, :Slide) {
-                        Slides.err(me ++ " > " ++ j, "expected :Slide")
+                    if !is(ss, :Slide) {
+                        err(me ++ " > " ++ j, "expected :Slide")
                     }
                     set n = n + 1
-                    Slides.check_slide("slide " ++ n, ss)
+                    check_slide("slide " ++ n, ss)
                 }
             }
-            else => Slides.err(":Slides > " ++ i, "expected :Slide or :Section")
+            else => err(":Slides > " ++ i, "expected :Slide or :Section")
         }
     }
     n
@@ -324,15 +328,15 @@ func Slides.check (doc) {
 ;; received, with the fields that it sets. `pad` only passes from
 ;; :Slides and :Section to their slides (see doc/design.md). `step` is
 ;; the step of the slide from which the node shows: it is not a field of
-;; a node, but comes from the `anim` of the composites (`Slides.kid`).
-func Slides.style (up, n) {
+;; a node, but comes from the `anim` of the composites (`kid`).
+func style (up, n) {
     val st = [
         fg=up.fg, bg=up.bg, file=up.file, size=up.size,
         bold=up.bold, italic=up.italic, mono=up.mono,
         pad=up.pad, gap=up.gap, anchor=up.anchor, step=up.step, wrap=up.wrap,
         mark=up.mark,
     ]
-    if Slides.is(n, :table) {
+    if is(n, :table) {
         if n.color {
             if n.color.fg != nil { set st.fg = n.color.fg }
             if n.color.bg != nil { set st.bg = n.color.bg }
@@ -355,22 +359,22 @@ func Slides.style (up, n) {
     st
 }
 
-func Slides.root () {
-    val d = Slides.dflt
+func root () {
+    val d = dflt
     [ fg=d.fg, bg=d.bg, file=nil, size=d.size, pad=d.pad, gap=d.gap, anchor=nil, step=0, wrap=false, mark=:dot ]
 }
 
 ;; the background and the padding that a block sets itself
-func Slides.own_bg (n) {
-    if Slides.is(n, :table) && n.color {
+func own_bg (n) {
+    if is(n, :table) && n.color {
         n.color.bg
     } else {
         nil
     }
 }
 
-func Slides.own_pad (L, n) {
-    if Slides.is(n, :table) && n.cell && (n.cell.pad != nil) {
+func own_pad (L, n) {
+    if is(n, :table) && n.cell && (n.cell.pad != nil) {
         n.cell.pad * L.H
     } else {
         0
@@ -381,8 +385,8 @@ func Slides.own_pad (L, n) {
 ;; GEOMETRY
 ;; ------------------------------------------------------------------------
 
-func Slides.anc (a) {
-    if Slides.is(a, :table) {
+func anc (a) {
+    if is(a, :table) {
         return a.x, a.y
     }
     ifs {
@@ -398,24 +402,24 @@ func Slides.anc (a) {
     }
 }
 
-func Slides.shrink (R, p) {
+func shrink (R, p) {
     [ x=R.x+p, y=R.y+p, w=math.max(0, R.w-2*p), h=math.max(0, R.h-2*p) ]
 }
 
 ;; Where a box of `bw` x `bh` goes in the rectangle `R`: at the position
 ;; of its `rect`, or else at its anchor. Evaluates to the corner of the
 ;; box, and to the horizontal part of the anchor that was used.
-func Slides.place (R, bw, bh, rect, anchor, dflt) {
+func place (R, bw, bh, rect, anchor, def) {
     if rect && (rect.x != nil) {
-        val ax, ay = Slides.anc(rect.anchor)
+        val ax, ay = anc(rect.anchor)
         return R.x + rect.x*R.w - ax*bw, R.y + rect.y*R.h - ay*bh, ax
     }
-    val ax, ay = Slides.anc(anchor || dflt)
+    val ax, ay = anc(anchor || def)
     return R.x + ax*(R.w-bw), R.y + ay*(R.h-bh), ax
 }
 
 ;; moves a frame and all inside it
-func Slides.shift (f, dx, dy) {
+func shift (f, dx, dy) {
     set f.x = f.x + dx
     set f.y = f.y + dy
     if f.lines {
@@ -439,7 +443,7 @@ func Slides.shift (f, dx, dy) {
     }
     if f.kids {
         loop i in #f.kids {
-            Slides.shift(f.kids@i, dx, dy)
+            shift(f.kids@i, dx, dy)
         }
     }
 }
@@ -448,37 +452,37 @@ func Slides.shift (f, dx, dy) {
 ;; TEXT
 ;; ------------------------------------------------------------------------
 
-func Slides.pencil_font (file) {
+func pencil_font (file) {
     pico.set.pencil [ text=[font=(file || true), smooth=true, bold=false, italic=false] ]
 }
 
-func Slides.cell_h (pt) {
+func cell_h (pt) {
     pico.get.text(['!', h=pt], "Ag").h
 }
 
 ;; The point size whose line has the height `h`, in pixels, in the
 ;; current font: pico takes a point size, and its line is higher.
-func Slides.pt (file, h) {
+func points (file, h) {
     val hh = math.max(2, math.floor(h))
     val name = file || ""
-    if !Slides.pts@name {
-        set Slides.pts@name = []
+    if !pts@name {
+        set pts@name = []
     }
-    val pts = Slides.pts@name       ;; of this font: line height -> point size
-    if pts@hh {
-        return pts@hh
+    val bysize = pts@name       ;; of this font: line height -> point size
+    if bysize@hh {
+        return bysize@hh
     }
-    Slides.pencil_font(file)
-    var pt = math.max(1, (hh*hh) // Slides.cell_h(hh))
+    pencil_font(file)
+    var pt = math.max(1, (hh*hh) // cell_h(hh))
     loop {
-        until (pt <= 1) || (Slides.cell_h(pt) <= hh)
+        until (pt <= 1) || (cell_h(pt) <= hh)
         set pt = pt - 1
     }
-    set pts@hh = pt
+    set bysize@hh = pt
     pt
 }
 
-func Slides.text_w (pt, s) {
+func text_w (pt, s) {
     if s == "" {
         0
     } else {
@@ -494,16 +498,16 @@ func Slides.text_w (pt, s) {
 ;; the string, as they are, blanks included. With `wrap`, a line also
 ;; breaks between words to fit in `maxw`; then the blanks between words
 ;; collapse, and those that start a line are kept, as an indentation.
-func Slides.wrap (str, file, h, maxw, wrap) {
-    val pt = Slides.pt(file, h)
-    Slides.pencil_font(file)
+func wrap (str, file, h, maxw, wraps) {
+    val pt = points(file, h)
+    pencil_font(file)
     val pitch = math.floor(h)
     val out = [ w=0, h=0, pt=pt, pitch=pitch, lines=[] ]
     val pars = string.split(str, "\n")
-    if !wrap {
+    if !wraps {
         loop i in #pars {
             val l = pars@i
-            set out.lines@+ = [ s=l, w=Slides.text_w(pt, l), dx=0 ]
+            set out.lines@+ = [ s=l, w=text_w(pt, l), dx=0 ]
         }
         loop i in #out.lines {
             set out.w = math.max(out.w, out.lines@i.w)
@@ -511,7 +515,7 @@ func Slides.wrap (str, file, h, maxw, wrap) {
         set out.h = #out.lines * pitch
         return out
     }
-    val one = Slides.text_w(pt, "xx")
+    val one = text_w(pt, "xx")
     loop i in #pars {
         ;; the blanks that start a line are kept, as an indentation
         var ind = 0
@@ -520,7 +524,7 @@ func Slides.wrap (str, file, h, maxw, wrap) {
             set ind = ind + 1
         }
         val dx = if ind == 0 => 0 =>
-            (Slides.text_w(pt, "x" ++ string.rep(" ", ind) ++ "x") - one)
+            (text_w(pt, "x" ++ string.rep(" ", ind) ++ "x") - one)
         val words = string.split(pars@i)
         var cur = ""
         var curw = 0
@@ -530,14 +534,14 @@ func Slides.wrap (str, file, h, maxw, wrap) {
                 skip
             }
             val try = if cur == "" => word => (cur ++ " " ++ word)
-            val w = dx + Slides.text_w(pt, try)
+            val w = dx + text_w(pt, try)
             if (w <= maxw) || (cur == "") {
                 set cur = try
                 set curw = w
             } else {
                 set out.lines@+ = [ s=cur, w=curw, dx=dx ]
                 set cur = word
-                set curw = dx + Slides.text_w(pt, word)
+                set curw = dx + text_w(pt, word)
             }
         }
         set out.lines@+ = [ s=cur, w=curw, dx=(if cur == "" => 0 => dx) ]
@@ -555,7 +559,7 @@ func Slides.wrap (str, file, h, maxw, wrap) {
 ;; backslash is kept, as in `"\n"` in code. Inside `` ` `` nothing is
 ;; markup.
 ;; Evaluates to [[s=, k=], ...], with `k` one of :r :b :i :bi :m.
-func Slides.rich_parse (line) {
+func rich_parse (line) {
     val segs = []
     var cur = ""
     var b = false
@@ -623,7 +627,7 @@ func Slides.rich_parse (line) {
 ;; The font of a kind of segment, as [file=, b=, i=]: the file of the
 ;; variant if the style has one, or else the regular file with the
 ;; style synthesized by pico (`b`, `i`, #67a). Mono is only a file.
-func Slides.rich_font (st, k) {
+func rich_font (st, k) {
     ifs {
         k == :m  => [ file=(st.mono || st.file), b=false, i=false ]
         k == :b  => if st.bold => [ file=st.bold, b=false, i=false ]
@@ -636,36 +640,36 @@ func Slides.rich_font (st, k) {
     }
 }
 
-func Slides.pencil_rich (fn) {
+func pencil_rich (fn) {
     pico.set.pencil [ text=[font=(fn.file || true), smooth=true, bold=fn.b, italic=fn.i] ]
 }
 
-func Slides.tw (fn, pt, s) {
-    Slides.pencil_rich(fn)
-    Slides.text_w(pt, s)
+func tw (fn, pt, s) {
+    pencil_rich(fn)
+    text_w(pt, s)
 }
 
-;; The lines of a `:text.rich`, as `Slides.wrap` does for a plain text:
+;; The lines of a `:text.rich`, as `wrap` does for a plain text:
 ;; each line has `runs`, [[s=, fn=, dx=], ...], drawn one after the
 ;; other. All runs have the point size of the regular font.
-func Slides.rich (str, st, h, maxw) {
-    val pt = Slides.pt(st.file, h)
+func rich (str, st, h, maxw) {
+    val pt = points(st.file, h)
     val pitch = math.floor(h)
     val out = [ w=0, h=0, pt=pt, pitch=pitch, lines=[] ]
     val pars = string.split(str, "\n")
     val reg = [ file=st.file, b=false, i=false ]
-    val sp = Slides.tw(reg, pt, "x x") - Slides.tw(reg, pt, "xx")
+    val sp = tw(reg, pt, "x x") - tw(reg, pt, "xx")
     loop i in #pars {
-        val segs = Slides.rich_parse(pars@i)
+        val segs = rich_parse(pars@i)
         if !st.wrap {
             ;; the line as written
             val runs = []
             var x = 0
             loop j in #segs {
                 val g = segs@j
-                val fn = Slides.rich_font(st, g.k)
+                val fn = rich_font(st, g.k)
                 set runs@+ = [ s=g.s, fn=fn, dx=x ]
-                set x = x + Slides.tw(fn, pt, g.s)
+                set x = x + tw(fn, pt, g.s)
             }
             set out.lines@+ = [ runs=runs, w=x, dx=0 ]
             skip
@@ -678,7 +682,7 @@ func Slides.rich (str, st, h, maxw) {
         var seen = false
         loop j in #segs {
             val g = segs@j
-            val fn = Slides.rich_font(st, g.k)
+            val fn = rich_font(st, g.k)
             var piece = ""
             loop c in #g.s {
                 val ch = string.sub(g.s, c, c)
@@ -719,7 +723,7 @@ func Slides.rich (str, st, h, maxw) {
             val wd = words@j
             var ww = 0
             loop q in #wd {
-                set wd@q.w = Slides.tw(wd@q.fn, pt, wd@q.s)
+                set wd@q.w = tw(wd@q.fn, pt, wd@q.s)
                 set ww = ww + wd@q.w
             }
             if #runs > 0 {
@@ -746,17 +750,17 @@ func Slides.rich (str, st, h, maxw) {
 }
 
 ;; A plain text or a `:text.rich`, by the node `n` (nil for a string).
-func Slides.text_block (str, n, st, h, maxw) {
-    if Slides.is(n, :text.rich) {
-        Slides.rich(str, st, h, maxw)
+func text_block (str, n, st, h, maxw) {
+    if is(n, :text.rich) {
+        rich(str, st, h, maxw)
     } else {
-        Slides.wrap(str, st.file, h, maxw, st.wrap)
+        wrap(str, st.file, h, maxw, st.wrap)
     }
 }
 
 ;; Sets the position of each line of a wrapped block whose corner is at
 ;; (x,y): `ax` aligns the lines inside the block.
-func Slides.lines_at (blk, x, y, ax) {
+func lines_at (blk, x, y, ax) {
     loop i in #blk.lines {
         val l = blk.lines@i
         set l.x = math.floor(x + ax*(blk.w - l.w) + l.dx)
@@ -769,8 +773,8 @@ func Slides.lines_at (blk, x, y, ax) {
     }
 }
 
-func Slides.overflow (loc, what, by) {
-    Slides.err(loc, "text does not fit : " ++ what ++ " exceeds by " ++
+func overflow (loc, what, by) {
+    err(loc, "text does not fit : " ++ what ++ " exceeds by " ++
         math.ceil(by) ++ "px")
 }
 
@@ -780,33 +784,33 @@ func Slides.overflow (loc, what, by) {
 
 ;; A text in the rectangle `R`. `n` is the :text node, or nil for a
 ;; plain string.
-func Slides.lay_text (L, str, n, R, up, loc) {
-    val st = Slides.style(up, n)
-    val rect = Slides.is(n, :table) && n.rect
-    val I = Slides.shrink(R, Slides.own_pad(L, n))
+func lay_text (L, str, n, R, up, loc) {
+    val st = style(up, n)
+    val rect = is(n, :table) && n.rect
+    val I = shrink(R, own_pad(L, n))
     val h = if rect && rect.h => rect.h*I.h => st.size*L.H
     val maxw = if rect && rect.w => rect.w*I.w => I.w
-    val blk = Slides.text_block(str, n, st, h, maxw)
-    val x, y, ax = Slides.place(I, blk.w, blk.h, rect, st.anchor, :C)
+    val blk = text_block(str, n, st, h, maxw)
+    val x, y, ax = place(I, blk.w, blk.h, rect, st.anchor, :C)
     if blk.w > I.w + 0.5 {
-        Slides.overflow(loc, "width", blk.w - I.w)
+        overflow(loc, "width", blk.w - I.w)
     }
     if blk.h > I.h + 0.5 {
-        Slides.overflow(loc, "height", blk.h - I.h)
+        overflow(loc, "height", blk.h - I.h)
     }
-    Slides.lines_at(blk, x, y, ax)
+    lines_at(blk, x, y, ax)
     [
-        x=R.x, y=R.y, w=R.w, h=R.h, bg=Slides.own_bg(n), step=st.step,
+        x=R.x, y=R.y, w=R.w, h=R.h, bg=own_bg(n), step=st.step,
         lines=blk.lines, pt=blk.pt, fg=st.fg, file=st.file,
     ]
 }
 
 ;; An image in the rectangle `R`. With `fill`, the size in its `rect`
 ;; was already used by who gave the rectangle.
-func Slides.lay_image (L, n, R, up, loc, fill) {
-    val st = Slides.style(up, n)
+func lay_image (L, n, R, up, loc, fill) {
+    val st = style(up, n)
     val rect = n.rect
-    val I = Slides.shrink(R, Slides.own_pad(L, n))
+    val I = shrink(R, own_pad(L, n))
     val d = pico.get.image(n@0)
     val rw = !fill && rect && rect.w
     val rh = !fill && rect && rect.h
@@ -831,25 +835,25 @@ func Slides.lay_image (L, n, R, up, loc, fill) {
             set h = d.h*k
         }
     }
-    val x, y = Slides.place(I, w, h, rect, st.anchor, :C)
+    val x, y = place(I, w, h, rect, st.anchor, :C)
     [
-        x=R.x, y=R.y, w=R.w, h=R.h, bg=Slides.own_bg(n), step=st.step,
+        x=R.x, y=R.y, w=R.w, h=R.h, bg=own_bg(n), step=st.step,
         img=[ path=n@0, x=math.floor(x), y=math.floor(y),
               w=math.max(1,math.floor(w)), h=math.max(1,math.floor(h)) ],
     ]
 }
 
 ;; the rectangle of a composite inside the one it received
-func Slides.box (n, R, st) {
+func box (n, R, st) {
     val rect = n.rect
     val w = if rect && rect.w => rect.w*R.w => R.w
     val h = if rect && rect.h => rect.h*R.h => R.h
-    val x, y = Slides.place(R, w, h, rect, st.anchor, :C)
+    val x, y = place(R, w, h, rect, st.anchor, :C)
     [ x=x, y=y, w=w, h=h ]
 }
 
-func Slides.span (n) {
-    if Slides.is(n, :table) && n.span {
+func span (n) {
+    if is(n, :table) && n.span {
         n.span
     } else {
         1
@@ -860,9 +864,9 @@ func Slides.span (n) {
 ;; `i`. With `anim=true`, the first child shows with the composite, and
 ;; each other one at the next step. The children are laid out in order,
 ;; so a child that has steps of its own takes them before the next one.
-func Slides.kid (L, n, st, i) {
-    val k = Slides.style(st, nil)
-    if Slides.is(n, :table) && n.anim && (i > 0) {
+func kid (L, n, st, i) {
+    val k = style(st, nil)
+    if is(n, :table) && n.anim && (i > 0) {
         set L.ctr = L.ctr + 1
         set k.step = L.ctr
     }
@@ -870,7 +874,7 @@ func Slides.kid (L, n, st, i) {
 }
 
 ;; Splits `I` among the blocks `n@from..`, in a row or in a column.
-func Slides.lay_split (L, n, from, I, st, loc, row) {
+func lay_split (L, n, from, I, st, loc, row) {
     val kids = []
     val cnt = #n - from
     if cnt <= 0 {
@@ -879,19 +883,19 @@ func Slides.lay_split (L, n, from, I, st, loc, row) {
     val gap = st.gap * L.H
     var sum = 0
     loop i in (from, #n-1) {
-        set sum = sum + Slides.span(n@i)
+        set sum = sum + span(n@i)
     }
     val all = (if row => I.w => I.h) - gap*(cnt-1)
     var pos = if row => I.x => I.y
     loop i in (from, #n-1) {
         val k = n@i
-        val len = all * Slides.span(k) / sum
+        val len = all * span(k) / sum
         val R = if row {
             [ x=pos, y=I.y, w=len, h=I.h ]
         } else {
             [ x=I.x, y=pos, w=I.w, h=len ]
         }
-        set kids@+ = Slides.lay(L, k, R, Slides.kid(L, n, st, i-from), Slides.sub(loc, i, k))
+        set kids@+ = lay(L, k, R, kid(L, n, st, i-from), sub(loc, i, k))
         set pos = pos + len + gap
     }
     kids
@@ -903,7 +907,7 @@ func Slides.lay_split (L, n, from, I, st, loc, row) {
 ;; dimension that the list takes.
 ;; The marker of the item `j` (counting only the items that have one),
 ;; for a `mark` that is written (:num, :alpha, or a string).
-func Slides.mark_label (mark, j) {
+func mark_label (mark, j) {
     ifs {
         mark == :num   => tostring(j+1) ++ "."
         mark == :alpha => if j < 26 => (string.char(97+j) ++ ")") => (tostring(j+1) ++ ")")
@@ -911,15 +915,15 @@ func Slides.mark_label (mark, j) {
     }
 }
 
-func Slides.lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
+func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     val line = math.floor(st.size * L.H)
     val mark = st.mark || :dot
     val written = (mark != :dot) && (mark != :none)
     ;; the written markers, one for each item that is not a sublist,
     ;; and their space: the widest one, for the texts to align
     val marks = if !written => [] => (
-        iter.filter(#n, \{ !Slides.is(n@it, :List) })
-            -> iter.map(\(_, j) { Slides.wrap(Slides.mark_label(mark, j), st.file, line, 0, false) })
+        iter.filter(#n, \{ !is(n@it, :List) })
+            -> iter.map(\(_, j) { wrap(mark_label(mark, j), st.file, line, 0, false) })
     )
     val widest = iter.max(marks, \{ it.w })
     val labw = if widest => widest.w => 0
@@ -934,75 +938,75 @@ func Slides.lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     var cy = y
     loop i in #n {
         val k = n@i
-        val me = Slides.sub(loc, i, k)
-        val cst = Slides.kid(L, n, st, i)
-        val sub = Slides.is(k, :List)  ;; a list inside the list
+        val me = sub(loc, i, k)
+        val cst = kid(L, n, st, i)
+        val inner = is(k, :List)  ;; a list inside the list
         val ix = x + indent
         val iw = maxw - indent
         var f
         var first = line        ;; the height of the first line of the item
         ifs {
-            Slides.is(k, :text) => {
-                val str = if Slides.is(k, :string) => k => k@0
-                val ist = Slides.style(cst, k)
-                if Slides.is(k, :table) && k.rect {
-                    Slides.err(me, "rect is not supported in a text of a :List")
+            is(k, :text) => {
+                val str = if is(k, :string) => k => k@0
+                val ist = style(cst, k)
+                if is(k, :table) && k.rect {
+                    err(me, "rect is not supported in a text of a :List")
                 }
-                val blk = Slides.text_block(str, k, ist, ist.size*L.H, iw)
+                val blk = text_block(str, k, ist, ist.size*L.H, iw)
                 if blk.w > iw + 0.5 {
-                    Slides.overflow(me, "width", blk.w - iw)
+                    overflow(me, "width", blk.w - iw)
                 }
-                Slides.lines_at(blk, ix, cy, 0)
+                lines_at(blk, ix, cy, 0)
                 set first = blk.pitch
                 set f = [
                     x=ix, y=cy, w=blk.w, h=blk.h, bg=nil, step=ist.step,
                     lines=blk.lines, pt=blk.pt, fg=ist.fg, file=ist.file,
                 ]
             }
-            sub => {
-                set f = Slides.lay_list_at(L, k, Slides.style(cst, k), ix, cy, iw, Hc, me)
+            inner => {
+                set f = lay_list_at(L, k, style(cst, k), ix, cy, iw, Hc, me)
             }
             else => {
                 if !(k.rect && k.rect.h) {
-                    Slides.err(me, "a :" ++ k.tag ++ " in a :List needs a height (rect.h)")
+                    err(me, "a :" ++ k.tag ++ " in a :List needs a height (rect.h)")
                 }
                 val h = k.rect.h * Hc
-                val ist = Slides.style(cst, nil)
+                val ist = style(cst, nil)
                 if ist.anchor == nil {
                     set ist.anchor = :NW
                 }
                 ifs {
-                  Slides.is(k, :image) => {
-                    set f = Slides.lay_image(L, k, [x=ix, y=cy, w=iw, h=h], ist, me, true)
+                  is(k, :image) => {
+                    set f = lay_image(L, k, [x=ix, y=cy, w=iw, h=h], ist, me, true)
                     set f.w = f.img.w
                   }
-                  Slides.is(k, :Box) => {
-                    set f = Slides.lay_box(L, k, [x=ix, y=cy, w=iw, h=h], ist, me, true)
+                  is(k, :Box) => {
+                    set f = lay_box(L, k, [x=ix, y=cy, w=iw, h=h], ist, me, true)
                   }
                   else => {
-                    val kst = Slides.style(ist, k)
-                    val I = Slides.shrink([x=ix, y=cy, w=iw, h=h], Slides.own_pad(L, k))
+                    val kst = style(ist, k)
+                    val I = shrink([x=ix, y=cy, w=iw, h=h], own_pad(L, k))
                     set f = [
-                        x=ix, y=cy, w=iw, h=h, bg=Slides.own_bg(k), step=kst.step,
-                        kids=Slides.lay_split(L, k, 0, I, kst, me, Slides.is(k, :Row)),
+                        x=ix, y=cy, w=iw, h=h, bg=own_bg(k), step=kst.step,
+                        kids=lay_split(L, k, 0, I, kst, me, is(k, :Row)),
                     ]
                   }
                 }
                 set first = h
             }
         }
-        if written && !sub {
+        if written && !inner {
             ;; a written marker, aligned to the right of its space, in the
             ;; color of the text of the item
             val b = marks@nmark
-            Slides.lines_at(b, x + labw - b.w, cy, 1)
+            lines_at(b, x + labw - b.w, cy, 1)
             set out.kids@+ = [
                 x=x, y=cy, w=labw, h=b.h, bg=nil, step=cst.step,
                 lines=b.lines, pt=b.pt, fg=(f.fg || st.fg), file=st.file,
             ]
             set nmark = nmark + 1
         }
-        if (mark == :dot) && !sub {
+        if (mark == :dot) && !inner {
             val d = math.max(2, math.floor(line * 0.3))
             set out.dots@+ = [
                 step = cst.step,
@@ -1020,71 +1024,71 @@ func Slides.lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     out
 }
 
-func Slides.lay_list (L, n, R, up, loc) {
-    val st = Slides.style(up, n)
-    val B = Slides.box(n, R, st)
-    val I = Slides.shrink(B, Slides.own_pad(L, n))
-    val f = Slides.lay_list_at(L, n, st, 0, 0, I.w, I.h, loc)
+func lay_list (L, n, R, up, loc) {
+    val st = style(up, n)
+    val B = box(n, R, st)
+    val I = shrink(B, own_pad(L, n))
+    val f = lay_list_at(L, n, st, 0, 0, I.w, I.h, loc)
     if f.h > I.h + 0.5 {
-        Slides.overflow(loc, "height", f.h - I.h)
+        overflow(loc, "height", f.h - I.h)
     }
-    val ax, ay = Slides.anc(st.anchor || :NW)
-    Slides.shift(f, math.floor(I.x + ax*(I.w-f.w)), math.floor(I.y + ay*(I.h-f.h)))
-    [ x=B.x, y=B.y, w=B.w, h=B.h, bg=Slides.own_bg(n), kids=[f], step=st.step ]
+    val ax, ay = anc(st.anchor || :NW)
+    shift(f, math.floor(I.x + ax*(I.w-f.w)), math.floor(I.y + ay*(I.h-f.h)))
+    [ x=B.x, y=B.y, w=B.w, h=B.h, bg=own_bg(n), kids=[f], step=st.step ]
 }
 
 ;; The slide that starts the section `sec`, made by the engine: a list
 ;; with the titles of the sections, those of the others dimmed (#56).
-func Slides.lay_toc (L, sec, up, loc) {
+func lay_toc (L, sec, up, loc) {
     val dim = pico.color.mix(up.fg, up.bg)
     val list = :List [ anchor=:C ]
     loop i in #L.sections {
         val title = L.sections@i
         set list@+ = if i == sec => title => :text [ title, color=[fg=dim] ]
     }
-    Slides.lay_slide(L, :Slide [ list ], up, loc)
+    lay_slide(L, :Slide [ list ], up, loc)
 }
 
 ;; A box: a single block, with a border inside its rectangle if it has
 ;; `border=[size=, color=]` (the color of the text if absent), and its
 ;; padding inside the border. With `fill`, the size in its `rect` was
 ;; already used by who gave the rectangle.
-func Slides.lay_box (L, n, R, up, loc, fill) {
-    val st = Slides.style(up, n)
-    val B = if fill => R => Slides.box(n, R, st)
+func lay_box (L, n, R, up, loc, fill) {
+    val st = style(up, n)
+    val B = if fill => R => box(n, R, st)
     var bw = 0
     var border = nil
     if n.border {
-        set bw = math.max(1, math.floor((n.border.size || Slides.dflt.border) * L.H))
+        set bw = math.max(1, math.floor((n.border.size || dflt.border) * L.H))
         set border = [ w=bw, color=(n.border.color || st.fg) ]
     }
-    val I = Slides.shrink(B, bw + Slides.own_pad(L, n))
+    val I = shrink(B, bw + own_pad(L, n))
     [
-        x=B.x, y=B.y, w=B.w, h=B.h, bg=Slides.own_bg(n), step=st.step,
+        x=B.x, y=B.y, w=B.w, h=B.h, bg=own_bg(n), step=st.step,
         border=border,
-        kids=[ Slides.lay(L, n@0, I, Slides.kid(L, n, st, 0), Slides.sub(loc, 0, n@0)) ],
+        kids=[ lay(L, n@0, I, kid(L, n, st, 0), sub(loc, 0, n@0)) ],
     ]
 }
 
 ;; Resolves the block `n` in the rectangle `R`, with the style `up` of
 ;; its parent. Evaluates to its frame.
-func Slides.lay (L, n, R, up, loc) {
-    if Slides.is(n, :string) {
-        return Slides.lay_text(L, n, nil, R, up, loc)
+func lay (L, n, R, up, loc) {
+    if is(n, :string) {
+        return lay_text(L, n, nil, R, up, loc)
     }
     val me = loc
     ifs {
-        Slides.is(n, :text)  => Slides.lay_text(L, n@0, n, R, up, me)
-        Slides.is(n, :image) => Slides.lay_image(L, n, R, up, me, false)
-        Slides.is(n, :List)  => Slides.lay_list(L, n, R, up, me)
-        Slides.is(n, :Box)   => Slides.lay_box(L, n, R, up, me, false)
+        is(n, :text)  => lay_text(L, n@0, n, R, up, me)
+        is(n, :image) => lay_image(L, n, R, up, me, false)
+        is(n, :List)  => lay_list(L, n, R, up, me)
+        is(n, :Box)   => lay_box(L, n, R, up, me, false)
         else => {
-            val st = Slides.style(up, n)
-            val B = Slides.box(n, R, st)
-            val I = Slides.shrink(B, Slides.own_pad(L, n))
+            val st = style(up, n)
+            val B = box(n, R, st)
+            val I = shrink(B, own_pad(L, n))
             [
-                x=B.x, y=B.y, w=B.w, h=B.h, bg=Slides.own_bg(n), step=st.step,
-                kids=Slides.lay_split(L, n, 0, I, st, loc, Slides.is(n, :Row)),
+                x=B.x, y=B.y, w=B.w, h=B.h, bg=own_bg(n), step=st.step,
+                kids=lay_split(L, n, 0, I, st, loc, is(n, :Row)),
             ]
         }
     }
@@ -1092,46 +1096,46 @@ func Slides.lay (L, n, R, up, loc) {
 
 ;; A slide: its background, the band of its title, and its body, which
 ;; stacks the children as a column.
-func Slides.lay_slide (L, n, up, loc) {
-    val st = Slides.style(up, n)
+func lay_slide (L, n, up, loc) {
+    val st = style(up, n)
     val W = L.W
     val H = L.H
     val out = [ x=0, y=0, w=W, h=H, bg=st.bg, kids=[], step=0, steps=0 ]
     set st.step = 0
     set L.ctr = 0
-    val I = Slides.shrink([x=0, y=0, w=W, h=H], st.pad*H)
+    val I = shrink([x=0, y=0, w=W, h=H], st.pad*H)
     var top = I.y
     if n.title != nil {
-        val tn = if Slides.is(n.title, :table) => n.title => nil
+        val tn = if is(n.title, :table) => n.title => nil
         val str = if tn => tn@0 => n.title
-        val tst = Slides.style(st, nil)
+        val tst = style(st, nil)
         if !(tn && tn.font && tn.font.size) {
-            set tst.size = st.size * Slides.dflt.title
+            set tst.size = st.size * dflt.title
         }
         if !(tn && tn.anchor) {
             set tst.anchor = :N
         }
-        val tts = Slides.style(tst, tn)
-        val blk = Slides.text_block(str, tn, tts, tts.size*H, I.w)
+        val tts = style(tst, tn)
+        val blk = text_block(str, tn, tts, tts.size*H, I.w)
         val me = loc ++ " > title"
         if blk.w > I.w + 0.5 {
-            Slides.overflow(me, "width", blk.w - I.w)
+            overflow(me, "width", blk.w - I.w)
         }
-        val ax = Slides.anc(tts.anchor)
-        Slides.lines_at(blk, I.x + ax*(I.w-blk.w), I.y, ax)
+        val ax = anc(tts.anchor)
+        lines_at(blk, I.x + ax*(I.w-blk.w), I.y, ax)
         set out.kids@+ = [
-            x=I.x, y=I.y, w=I.w, h=blk.h, bg=Slides.own_bg(tn), step=0,
+            x=I.x, y=I.y, w=I.w, h=blk.h, bg=own_bg(tn), step=0,
             lines=blk.lines, pt=blk.pt, fg=tts.fg, file=tts.file,
         ]
         set top = I.y + blk.h + st.gap*H
         if top > I.y + I.h + 0.5 {
-            Slides.overflow(me, "height", top - (I.y+I.h))
+            overflow(me, "height", top - (I.y+I.h))
         }
     }
     val body = [ x=I.x, y=top, w=I.w, h=math.max(0, I.y+I.h-top) ]
     ;; the pad of the slide is its own: the blocks do not get it
     set st.pad = 0
-    val kids = Slides.lay_split(L, n, 0, body, st, loc, false)
+    val kids = lay_split(L, n, 0, body, st, loc, false)
     loop i in #kids {
         set out.kids@+ = kids@i
     }
@@ -1143,17 +1147,17 @@ func Slides.lay_slide (L, n, up, loc) {
 ;; receives, the index of its section, and its name for messages. A
 ;; section starts with a generated slide, its table of contents. Also
 ;; collects the titles of the sections.
-func Slides.flat (L, doc) {
+func flat (L, doc) {
     val out = []
-    val root = Slides.style(Slides.root(), doc)
+    val base = style(root(), doc)
     var num = 0             ;; the slides that the document writes
     loop i in #doc {
         val s = doc@i
-        if Slides.is(s, :Slide) {
+        if is(s, :Slide) {
             set num = num + 1
-            set out@+ = [ n=s, up=root, section=nil, loc=("slide " ++ num) ]
+            set out@+ = [ n=s, up=base, section=nil, loc=("slide " ++ num) ]
         } else {
-            val sst = Slides.style(root, s)
+            val sst = style(base, s)
             val sec = #L.sections
             ;; the table of contents, unless the section or the document
             ;; says `toc=false` (#56)
@@ -1179,11 +1183,11 @@ func Slides.flat (L, doc) {
 ;; The context `L` of a layout goes through its functions: the dimension
 ;; of the world, the titles of the sections, and the last step given in
 ;; the slide being laid out.
-func Slides.layout (doc, w, h) {
+func layout (doc, w, h) {
     val L = [ W=w, H=h, ctr=0, sections=[] ]
-    val slides = iter.map(Slides.flat(L, doc), \(e) {
-        if e.toc => Slides.lay_toc(L, e.section, e.up, e.loc)
-                 => Slides.lay_slide(L, e.n, e.up, e.loc)
+    val slides = iter.map(flat(L, doc), \(e) {
+        if e.toc => lay_toc(L, e.section, e.up, e.loc)
+                 => lay_slide(L, e.n, e.up, e.loc)
     })
     [ W=w, H=h, slides=slides ]
 }
@@ -1193,13 +1197,13 @@ func Slides.layout (doc, w, h) {
 ;; ------------------------------------------------------------------------
 
 ;; A rectangle of the layout in `'%'` of the world.
-func Slides.pct (V, x, y, w, h) {
+func pct (V, x, y, w, h) {
     ['%', x=x/V.W, y=y/V.H, w=w/V.W, h=h/V.H, anchor=:NW]
 }
 
 ;; Draws what is of the frame itself, if its step was reached, in `'%'`
 ;; of the world (#71).
-func Slides.draw (V, f) {
+func draw (V, f) {
     if f.step > V.step {
         return
     }
@@ -1207,7 +1211,7 @@ func Slides.draw (V, f) {
     val H = V.H
     if f.bg != nil {
         pico.set.pencil [ color=f.bg, shape=[style=:fill] ]
-        pico.output.draw.rect(Slides.pct(V, f.x, f.y, f.w, f.h))
+        pico.output.draw.rect(pct(V, f.x, f.y, f.w, f.h))
     }
     if f.border {
         ;; at least a pixel of the world as it is now
@@ -1215,14 +1219,14 @@ func Slides.draw (V, f) {
         val bx = math.max(b.w/W, 1/V.CW) * W
         val by = math.max(b.w/H, 1/V.CH) * H
         pico.set.pencil [ color=b.color, shape=[style=:fill] ]
-        pico.output.draw.rect(Slides.pct(V, f.x, f.y, f.w, by))
-        pico.output.draw.rect(Slides.pct(V, f.x, f.y+f.h-by, f.w, by))
-        pico.output.draw.rect(Slides.pct(V, f.x, f.y, bx, f.h))
-        pico.output.draw.rect(Slides.pct(V, f.x+f.w-bx, f.y, bx, f.h))
+        pico.output.draw.rect(pct(V, f.x, f.y, f.w, by))
+        pico.output.draw.rect(pct(V, f.x, f.y+f.h-by, f.w, by))
+        pico.output.draw.rect(pct(V, f.x, f.y, bx, f.h))
+        pico.output.draw.rect(pct(V, f.x+f.w-bx, f.y, bx, f.h))
     }
     if f.img {
         val i = f.img
-        pico.output.draw.image(i.path, Slides.pct(V, i.x, i.y, i.w, i.h))
+        pico.output.draw.image(i.path, pct(V, i.x, i.y, i.w, i.h))
     }
     if f.lines {
         pico.set.pencil [ color=f.fg,
@@ -1233,7 +1237,7 @@ func Slides.draw (V, f) {
                 loop j in #l.runs {
                     val r = l.runs@j
                     if r.s != "" {
-                        Slides.pencil_rich(r.fn)
+                        pencil_rich(r.fn)
                         pico.output.draw.text(r.s, ['%',
                             x=(l.x+r.dx)/W, y=l.y/H, h=f.pt/H, anchor=:NW])
                     }
@@ -1253,23 +1257,23 @@ func Slides.draw (V, f) {
                 skip
             }
             pico.set.pencil [ color=d.fg, shape=[style=:fill] ]
-            pico.output.draw.oval(Slides.pct(V, d.x, d.y, d.d, d.d))
+            pico.output.draw.oval(pct(V, d.x, d.y, d.d, d.d))
         }
     }
 }
 
 ;; A frame is a task: it draws what is its own, and holds the tasks of
 ;; the frames inside it, which draw over it.
-task Slides.Frame (V, f) {
+task Frame (V, f) {
     spawn {
         loop on :draw {
-            Slides.draw(V, f)
+            draw(V, f)
         }
     }
     pin kids = tasks()
     if f.kids {
         loop i in #f.kids {
-            spawn @kids Slides.Frame(V, f.kids@i)
+            spawn @kids Frame(V, f.kids@i)
         }
     }
     await false
@@ -1279,7 +1283,7 @@ task Slides.Frame (V, f) {
 ;; the document, and how it is placed in a window of another proportion
 ;; (`fit`: :stretch or :bars, an option of the command line, #48).
 ;; Evaluates to its width and height.
-func Slides.world (doc, fit) {
+func world (doc, fit) {
     pico.set.layer(pico.layer.window)
     val win = pico.get.scene().dim
     pico.set.layer(pico.layer.world)
@@ -1303,17 +1307,17 @@ func Slides.world (doc, fit) {
 ;;   Home, End                       first and last slides
 ;;   F                               fullscreen
 ;;   Escape, Q                       quit
-task Slides.Play (doc, fit) {
-    Slides.check(doc)
+task Play (doc, fit) {
+    check(doc)
     var cur = 0
     var fs = false
     ;; what the tasks that draw see: the dimension of the world when the
     ;; layout was made (W, H) and now (CW, CH), and the step that is shown
     pin V = [ W=0, H=0, CW=0, CH=0, step=0 ]
     loop {
-        val w, h = Slides.world(doc, fit)
-        pin lay = Slides.layout(doc, w, h)
-        val frames = lay.slides
+        val w, h = world(doc, fit)
+        pin laid = layout(doc, w, h)
+        val frames = laid.slides
         val last = #frames - 1
         set V.W, V.H, V.CW, V.CH = w, h, w, h
         val quit = par :any {
@@ -1323,12 +1327,12 @@ task Slides.Play (doc, fit) {
             loop {
                 await :window.resize
                 until !doc.aspect
-                set V.CW, V.CH = Slides.world(doc, fit)
+                set V.CW, V.CH = world(doc, fit)
             }
             false
         } with {
             loop {
-                pin slide = spawn Slides.Frame(V, frames@cur)
+                pin slide = spawn Frame(V, frames@cur)
                 val go = loop e on :key.dn {
                     val k = e.key
                     ifs {
@@ -1387,15 +1391,15 @@ task Slides.Play (doc, fit) {
 ;; each slide with all its steps shown, with the dimension of the world:
 ;; pico must be open.
 ;; Evaluates to the number of images.
-task Slides.Export (doc, prefix) {
-    Slides.check(doc)
-    val w, h = Slides.world(doc)
-    pin lay = Slides.layout(doc, w, h)
-    val frames = lay.slides
+task Export (doc, prefix) {
+    check(doc)
+    val w, h = world(doc)
+    pin laid = layout(doc, w, h)
+    val frames = laid.slides
     pin V = [ W=w, H=h, CW=w, CH=h, step=0 ]
     loop i in #frames {
         set V.step = frames@i.steps
-        pin slide = spawn Slides.Frame(V, frames@i)
+        pin slide = spawn Frame(V, frames@i)
         ;; the world holds a drawing from its `:draw` until the clear of
         ;; the next frame, which comes after `:frame`
         await :draw
@@ -1406,5 +1410,6 @@ task Slides.Export (doc, prefix) {
     #frames
 }
 
-;; the value of the module (src/main.atm: `val Slides = import "slides.atm"`)
-Slides
+;; the value of the module, what the program sees of the engine
+;; (src/main.atm: `val Slides = import "slides.atm"`)
+[ check=check, layout=layout, Play=Play, Export=Export, dflt=dflt ]

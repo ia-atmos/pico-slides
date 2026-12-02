@@ -78,6 +78,9 @@ recommendation. Listed on 2026-11-25.
 | #92 | What to do with #91? | answered 2026-11-27: (a) keep it, and note in doc/design.md that no tag may be a type name |
 | #93 | `iter.fields` is on ia-atmos/lang main (7e7778c, from #81): bump `LANG_SHA` and use it in `Slides.check_fields`? | open: the author only took note (2026-12-01) |
 | #94 | env-pico no longer builds its own compiler: the include plan of atmos-lang, steps 1 and 2 | done 2026-12-02 (env-pico fully adapted, atmos-lang gave the turn): `src/main.cfg` and `exs/program/main.cfg` give the environment; `slides` only passes arguments to `deps/lang/atmos --build build/ src/main`; `slides.atm` is a closed module (`val Slides = import "slides.atm"`, ends with `Slides`); lang cbb94fc7, env-pico 5b0f576a; 60 tests plain and under ASAN |
+| #95 | Excerpt, idiomatic: `val Slides = import "slides.atm"`, `src/main.atm:11` | shown 2026-12-02 |
+| #96 | Excerpt, bad: the prefix `Slides.` on every name of a closed module, which made all of them public | shown 2026-12-02; of the port |
+| #97 | Drop the prefix and export only the API? | answered 2026-12-02: (a) yes; done: names of the file, 8 locals renamed where they would hide one (`want`, `inner`, `wraps`, `bysize`, `laid`, `def`, `base`; `pt` is now `points`), the data as pins at the top, the module ends with `[check, layout, Play, Export, dflt]` |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
