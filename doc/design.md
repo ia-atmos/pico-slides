@@ -44,7 +44,7 @@ tag that starts in upper case is a composite, which arranges its
 children (`:Slide`, `:Row`).
 
 A string where a block is expected is the short form of `:text [...]`.
-The engine tests a node with `Slides.is(v, T)`: `T` is a tag, or a
+The engine tests a node with `is(v, T)` (in `src/slides.atm`): `T` is a tag, or a
 type name (`:string`, `:number`, `:boolean`, `:table`); a string is a
 `:text` and no other tag, so a text of the document such as `"Slide"`
 is never taken for a node (#82, #89). Since a tag is a string at run
@@ -458,7 +458,7 @@ In `src/slides.atm`, in three parts:
 
 - **`Slides.check(doc)`** validates the document against the grammar
   and the fields above. The fields of each tag and the kind of each
-  field are tables (`Slides.fields`, `Slides.blocks`, `Slides.kind`),
+  field are tables (`fields`, `blocks`, `kind`, in `src/slides.atm`),
   so a new field is a line of data. An unknown field is an error, with the place
   of the node: `slides : slide 2 > 0:Row > 1:text : unknown field : colour`.
 - There is no global state: a layout passes its context to its
