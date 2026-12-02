@@ -12,7 +12,8 @@
 # With -u, the references are updated from the output instead of
 # compared: look at the images before committing them.
 #
-# Requires ../slides (see ../setup.sh) and xvfb-run.
+# Requires ../slides (see ../setup.sh) and xvfb-run. Set ATMOS_ASAN=1 to
+# build and run under the address sanitizer.
 
 cd "$(dirname "$(realpath "$0")")" || exit 1
 
@@ -23,7 +24,14 @@ if [ "$1" = "-u" ]; then
 fi
 only="$*"
 
-PICO="${ATMOS_PICO:-$(dirname "$PWD")/deps/env-pico/atmos-pico}"
+ROOT="$(dirname "$PWD")"
+ATMOS="${ATMOS:-$ROOT/deps/lang}"
+export ATMOS
+
+# ATMOS_ASAN=1: ignores the leaks of the libraries under SDL
+if [ -n "$ATMOS_ASAN" ] && [ -z "$LSAN_OPTIONS" ]; then
+    export LSAN_OPTIONS="suppressions=$ROOT/deps/env-pico/tst/lsan.supp:print_suppressions=0"
+fi
 
 mkdir -p out
 fail=0
@@ -62,7 +70,8 @@ shots () {
             ( cd "$(dirname "$file")" &&
               PICO_ATM_FRAMES=$frames:20 PICO_ATM_KEYS="$keys" \
               PICO_ATM_SHOT="$list" SDL_AUDIODRIVER=dummy \
-              xvfb-run -a "$PICO" "$(basename "$file")" ) > "out/$name.log" 2>&1
+              xvfb-run -a "$ATMOS/atmos" --build "$ROOT/build" \
+                  "$(basename "$file" .atm)" ) > "out/$name.log" 2>&1
             ;;
         *)
             PICO_ATM_FRAMES=$frames:20 PICO_ATM_KEYS="$keys" \

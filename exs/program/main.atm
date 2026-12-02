@@ -2,9 +2,9 @@
 ;; of the language, and a template is a function that builds a part of
 ;; it.
 ;;
-;;   cd exs/program/ && atmos-pico main.atm
+;;   cd exs/program/ && ../../deps/lang/atmos main     (reads main.cfg)
 
-include "../../src/slides.atm"
+val Slides = import "../../src/slides.atm"
 
 val FONT = "../../res/DejaVuSans.ttf"
 

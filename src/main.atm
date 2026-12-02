@@ -1,14 +1,15 @@
 ;; Plays a presentation written as data, or saves it as images:
 ;;
-;;   atmos-pico main.atm <file> [<width> <height> [<fit> [<prefix>]]]
+;;   atmos main <file> [<width> <height> [<fit> [<prefix>]]]
 ;;
 ;; The file is read with `X.loadx` (see doc/design.md). The paths in it
 ;; (images, fonts) are relative to the current directory. `fit` is
 ;; `stretch` (the default) or `bars`. With a prefix, the slides are
 ;; saved as `<prefix>0001.png` and so on, one image for each slide, and
-;; the program ends. The script `slides` gives these arguments.
+;; the program ends. The script `slides` gives these arguments. The
+;; environment, pico, comes from `main.cfg`.
 
-include "slides.atm"
+val Slides = import "slides.atm"
 
 val path, w, h, fit, prefix = ...
 

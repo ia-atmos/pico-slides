@@ -14,11 +14,13 @@
 # becomes a page, an image with the given dimension (1920x1080 if
 # absent).
 #
-# Uses deps/ (see ./setup.sh), or the compiler in the variable
-# ATMOS_PICO.
+# It only passes these arguments to one call of the Atmos compiler on
+# src/main (whose src/main.cfg gives the environment, pico), which builds
+# into build/ (only what changed) and runs. Uses deps/ (see ./setup.sh),
+# or the checkout of ia-atmos/lang in the variable ATMOS.
 
 ROOT="$(dirname "$(realpath "$0")")"
-PICO="${ATMOS_PICO:-$ROOT/deps/env-pico/atmos-pico}"
+ATMOS="${ATMOS:-$ROOT/deps/lang}"
 
 usage () {
     echo "usage: slides [--fit=stretch|bars] <file> [<width> <height>]" >&2
@@ -40,8 +42,8 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || usage
 
-if [ ! -x "$PICO" ]; then
-    echo "slides : atmos-pico not found : run ./setup.sh, or set ATMOS_PICO" >&2
+if [ ! -x "$ATMOS/atmos" ]; then
+    echo "slides : $ATMOS/atmos not found : run ./setup.sh, or set ATMOS" >&2
     exit 1
 fi
 
@@ -50,7 +52,7 @@ shift
 
 if [ -z "$pdf" ]; then
     cd "$(dirname "$file")" || exit 1
-    exec "$PICO" "$ROOT/src/main.atm" "$(basename "$file")" \
+    exec "$ATMOS/atmos" --build "$ROOT/build" "$ROOT/src/main" "$(basename "$file")" \
         "${1:-960}" "${2:-540}" "$fit"
 fi
 
@@ -67,7 +69,7 @@ tmp="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
 cd "$(dirname "$file")" || exit 1
-"$PICO" -t "$ROOT/src/main.atm" "$(basename "$file")" \
+"$ATMOS/atmos" -t --build "$ROOT/build" "$ROOT/src/main" "$(basename "$file")" \
     "${1:-1920}" "${2:-1080}" "$fit" "$tmp/page-" || exit 1
 "$ROOT/deps/png2pdf" "$pdf" "$tmp"/page-*.png || exit 1
 echo "slides : $pdf"

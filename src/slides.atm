@@ -1405,3 +1405,6 @@ task Slides.Export (doc, prefix) {
     }
     #frames
 }
+
+;; the value of the module (src/main.atm: `val Slides = import "slides.atm"`)
+Slides

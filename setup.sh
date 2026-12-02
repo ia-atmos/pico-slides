@@ -1,7 +1,9 @@
 #!/bin/sh
 # Fetches the Atmos compiler and pico at fixed commits into deps/, and
-# builds them, and the tool that writes a PDF. The result is
-# deps/env-pico/atmos-pico and deps/png2pdf, which ./slides uses.
+# builds the compiler, and the tool that writes a PDF. The result is
+# deps/lang/atmos and deps/png2pdf, which ./slides uses. pico is not
+# built here: it is the environment of src/main (src/main.cfg), and its
+# C is compiled with the program, once, into build/.
 #
 # Requires git, make, a C compiler, and the SDL2 packages:
 #
@@ -13,8 +15,8 @@
 set -e
 cd "$(dirname "$(realpath "$0")")"
 
-LANG_SHA=95946fe9edb9df09724b10b9581c24e7b825291f
-PICO_SHA=34622171c5f8792a7ca6790d8ca4eb8bb021f301
+LANG_SHA=cbb94fc7426a1d745440aeeff25b25a13da1b7b1
+PICO_SHA=5b0f576ac12ca41666b1f2e38574f2bd0627670c
 
 fetch () {  # <dir> <url> <commit>
     if [ ! -d "deps/$1/.git" ]; then
@@ -30,10 +32,9 @@ fetch lang     https://github.com/ia-atmos/lang     "$LANG_SHA"
 fetch env-pico https://github.com/ia-atmos/env-pico "$PICO_SHA"
 
 make -C deps/lang
-make -C deps/env-pico ATMOS="$PWD/deps/lang"
 
 # the tool that joins the images of the slides in a PDF (./slides --pdf)
 cc -O2 tools/png2pdf.c -o deps/png2pdf \
     $(sdl2-config --cflags --libs) -lSDL2_image -lz
 
-echo "ok : deps/env-pico/atmos-pico, deps/png2pdf"
+echo "ok : deps/lang/atmos, deps/env-pico, deps/png2pdf"

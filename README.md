@@ -52,7 +52,7 @@ change.
 ```
 sudo apt-get install libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev \
     libsdl2-ttf-dev libsdl2-gfx-dev
-./setup.sh                          # fetches and builds the compiler and pico
+./setup.sh                          # fetches the compiler and pico, builds the compiler
 ./slides exs/tour/tour.slides       # a tour, written in the format
 ```
 
@@ -66,6 +66,11 @@ the presentation as a PDF, with no window: each slide is drawn as on
 the screen and becomes a page, an image of `1920x1080` if no dimension
 is given.
 
+`./slides` only passes its arguments to one call of the compiler,
+`deps/lang/atmos src/main ...`: `src/main.cfg` gives the environment
+(pico, in `deps/env-pico/`), and the program and the C of pico are built
+once into `build/`, again only where they changed.
+
 | Key | Effect |
 |---|---|
 | Right, Down, Space, PageDown | the next step, or the next slide |
@@ -78,7 +83,7 @@ A presentation may also be an Atmos program, which builds the table and
 plays it. A template is then a function that builds nodes:
 
 ```
-include "../../src/slides.atm"
+val Slides = import "../../src/slides.atm"
 
 func Cover (title, author) {
     :Slide [ color=[bg=:navy, fg=:white],
@@ -95,18 +100,21 @@ pico.open()
 await Slides.Play(doc)
 ```
 
-See [`exs/program/main.atm`](exs/program/main.atm), which runs with
-`deps/env-pico/atmos-pico main.atm` from its directory.
+The engine is a closed module, whose value is the table `Slides`. See
+[`exs/program/main.atm`](exs/program/main.atm), which runs with
+`../../deps/lang/atmos main` from its directory (its `main.cfg` gives the
+environment).
 
 ## Files
 
 | Path | What |
 |---|---|
-| `src/slides.atm` | the engine: `Slides.check`, `Slides.layout`, `Slides.Play` |
+| `src/slides.atm` | the engine, a closed module: `Slides.check`, `Slides.layout`, `Slides.Play` |
 | `src/main.atm` | plays a file of data, read with `X.loadx` |
-| `slides` | runs `src/main.atm` from the directory of the file; `--pdf` writes a PDF |
+| `src/main.cfg` | the environment of `src/main.atm`: pico, in `deps/env-pico/` |
+| `slides` | runs `src/main` from the directory of the file, building into `build/`; `--pdf` writes a PDF |
 | `tools/png2pdf.c` | joins images in a PDF, one per page |
-| `setup.sh` | fetches the compiler and pico at fixed commits into `deps/`, and builds the tool |
+| `setup.sh` | fetches the compiler and pico at fixed commits into `deps/`, and builds the compiler and the tool |
 | `doc/design.md` | the format, and the decisions |
 | `exs/` | examples |
 | `tst/` | tests: `tst/run.sh` |
@@ -117,6 +125,7 @@ See [`exs/program/main.atm`](exs/program/main.atm), which runs with
 ```
 tst/run.sh              # all tests, headless (requires xvfb-run)
 tst/run.sh text list    # only some
+ATMOS_ASAN=1 tst/run.sh # under the address sanitizer
 ```
 
 A visual test plays a document under scripted keys, saves the window at
