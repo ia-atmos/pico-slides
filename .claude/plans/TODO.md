@@ -81,6 +81,9 @@ recommendation. Listed on 2026-11-25.
 | #95 | Excerpt, idiomatic: `val Slides = import "slides.atm"`, `src/main.atm:11` | shown 2026-12-02 |
 | #96 | Excerpt, bad: the prefix `Slides.` on every name of a closed module, which made all of them public | shown 2026-12-02; of the port |
 | #97 | Drop the prefix and export only the API? | answered 2026-12-02: (a) yes; done: names of the file, 8 locals renamed where they would hide one (`want`, `inner`, `wraps`, `bysize`, `laid`, `def`, `base`; `pt` is now `points`), the data as pins at the top, the module ends with `[check, layout, Play, Export, dflt]` |
+| #98 | Excerpt, idiomatic: the module ends with its API, `[ check=check, layout=layout, Play=Play, Export=Export, dflt=dflt ]`, `src/slides.atm:1415` | shown 2026-12-02 |
+| #99 | Excerpt, bad: a local hides a name of the file with no error (`val kind = ...` then `kind@kind`) | shown 2026-12-02; of the language |
+| #100 | What to do about #99? | answered 2026-12-02: (a) propose to atmos-lang to reject a local with the name of a variable of the file, and ask about the names of the runtime and of the environments; sent, waiting |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
