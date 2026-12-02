@@ -569,14 +569,14 @@ func rich_parse (line) {
     val n = #line
     val flush = \{
         if cur != "" {
-            val kind = ifs {
+            val seg = ifs {
                 m        => :m
                 b && ital => :bi
                 b        => :b
                 ital     => :i
                 else     => :r
             }
-            set segs@+ = [ s=cur, k=kind ]
+            set segs@+ = [ s=cur, k=seg ]
             set cur = ""
         }
     }
