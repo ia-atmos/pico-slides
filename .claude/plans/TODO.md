@@ -77,7 +77,7 @@ recommendation. Listed on 2026-11-25.
 | #91 | Excerpt, bad: the first branch of `Slides.is`, the type names written by hand (`T == :string` or ...); a node tagged `:table` would collide | shown 2026-11-27; of the language: no test for "a type name". #92: (a) kept as it is, the collision written in doc/design.md |
 | #92 | What to do with #91? | answered 2026-11-27: (a) keep it, and note in doc/design.md that no tag may be a type name |
 | #93 | `iter.fields` is on ia-atmos/lang main (7e7778c, from #81): bump `LANG_SHA` and use it in `Slides.check_fields`? | open: the author only took note (2026-12-01) |
-| #94 | env-pico no longer builds `atmos-pico`: the include plan of atmos-lang, steps 1 and 2 | done 2026-12-02 (env-pico fully adapted, atmos-lang gave the turn): `src/main.cfg` and `exs/program/main.cfg` give the environment; `slides` only passes arguments to `deps/lang/atmos --build build/ src/main`; `slides.atm` is a closed module (`val Slides = import "slides.atm"`, ends with `Slides`); lang cbb94fc7, env-pico 5b0f576a; 60 tests plain and under ASAN |
+| #94 | env-pico no longer builds its own compiler: the include plan of atmos-lang, steps 1 and 2 | done 2026-12-02 (env-pico fully adapted, atmos-lang gave the turn): `src/main.cfg` and `exs/program/main.cfg` give the environment; `slides` only passes arguments to `deps/lang/atmos --build build/ src/main`; `slides.atm` is a closed module (`val Slides = import "slides.atm"`, ends with `Slides`); lang cbb94fc7, env-pico 5b0f576a; 60 tests plain and under ASAN |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
@@ -133,13 +133,13 @@ some keys, or is highlighted) waits for #54 and #55.
 - The fullscreen is not covered by tests (a resize is, since pico has
   `PICO_ATM_RESIZE`).
 - The visual tests still run under `xvfb-run`. Pico now runs with no
-  display (`atmos-pico -t`, which the PDF uses), with another renderer:
+  display (`atmos -t`, which the PDF uses), with another renderer:
   to move the tests there, the references must be made again.
 - The text of a PDF is not selectable (#41b would give that).
 - `./slides` compiles the engine at each run (a few seconds). A build
   that is kept would start at once.
 - Memory over many resizes (measured 2026-11-22, `tst/text.slides`,
-  90 resizes): with no display (`atmos-pico -t`), it stays bounded,
+  90 resizes): with no display (`atmos -t`), it stays bounded,
   26 MB at the start and 45 MB at the end. Under `xvfb-run` it grows
   about 3 MB per resize, also with the cache emptied, and the same
   growth appears with the old pico: it comes from the graphics driver
