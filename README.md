@@ -56,7 +56,7 @@ sudo apt-get install libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev \
 ./slides exs/tour/tour.slides       # a tour, written in the format
 ```
 
-`./slides [--fit=stretch|bars] <file> [<width> <height>]` plays a file
+`./slides [--fit=stretch|bars] [--debug=<list>] <file> [<width> <height>]` plays a file
 of data. The paths in the file (images, fonts) are relative to it.
 `--fit=bars` keeps the proportion of a document with a fixed `aspect`
 in a window of another one, with bars; the default stretches it.
@@ -125,7 +125,7 @@ environment).
 ```
 tst/run.sh              # all tests, headless (requires xvfb-run)
 tst/run.sh text list    # only some
-ATMOS_ASAN=1 tst/run.sh # under the address sanitizer
+tst/run.sh --asan      # under the address sanitizer
 ```
 
 A visual test plays a document under scripted keys, saves the window at

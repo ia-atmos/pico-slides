@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the tests, headless.
 #
-#   tst/run.sh [-u] [name ...]
+#   tst/run.sh [-u] [--asan] [name ...]
 #
 # A visual test plays a document under scripted keys, saves the window
 # at some frames to tst/out/, and compares each file with its reference
@@ -12,24 +12,30 @@
 # With -u, the references are updated from the output instead of
 # compared: look at the images before committing them.
 #
-# Requires ../slides (see ../setup.sh) and xvfb-run. Set ATMOS_ASAN=1 to
-# build and run under the address sanitizer.
+# With --asan, everything is built and run under the address sanitizer
+# (../slides --debug=asan).
+#
+# Requires ../slides (see ../setup.sh) and xvfb-run.
 
 cd "$(dirname "$(realpath "$0")")" || exit 1
 
 update=0
-if [ "$1" = "-u" ]; then
-    update=1
-    shift
-fi
+debug=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -u)     update=1; shift ;;
+        --asan) debug="--debug=asan"; shift ;;
+        *)      break ;;
+    esac
+done
 only="$*"
 
 ROOT="$(dirname "$PWD")"
 ATMOS="${ATMOS:-$ROOT/deps/lang}"
 export ATMOS
 
-# ATMOS_ASAN=1: ignores the leaks of the libraries under SDL
-if [ -n "$ATMOS_ASAN" ] && [ -z "$LSAN_OPTIONS" ]; then
+# --asan: ignores the leaks of the libraries under SDL
+if [ -n "$debug" ] && [ -z "$LSAN_OPTIONS" ]; then
     export LSAN_OPTIONS="suppressions=$ROOT/deps/env-pico/tst/lsan.supp:print_suppressions=0"
 fi
 
@@ -70,14 +76,14 @@ shots () {
             ( cd "$(dirname "$file")" &&
               PICO_ATM_FRAMES=$frames:20 PICO_ATM_KEYS="$keys" \
               PICO_ATM_SHOT="$list" SDL_AUDIODRIVER=dummy \
-              xvfb-run -a "$ATMOS/atmos" --build "$ROOT/build" \
+              xvfb-run -a "$ATMOS/atmos" $debug \
                   "$(basename "$file" .atm)" ) > "out/$name.log" 2>&1
             ;;
         *)
             PICO_ATM_FRAMES=$frames:20 PICO_ATM_KEYS="$keys" \
                 PICO_ATM_RESIZE="$resize" \
                 PICO_ATM_SHOT="$list" SDL_AUDIODRIVER=dummy \
-                xvfb-run -a ../slides $fitopt "$file" "$w" "$h" > "out/$name.log" 2>&1
+                xvfb-run -a ../slides $debug $fitopt "$file" "$w" "$h" > "out/$name.log" 2>&1
             ;;
     esac
     ok=1
@@ -104,7 +110,7 @@ refuse () {
     name=$1; msg=$2
     want "$name" || return 0
     if PICO_ATM_FRAMES=2:20 SDL_AUDIODRIVER=dummy \
-        xvfb-run -a ../slides "err/$name.slides" 640 360 > "out/$name.log" 2>&1
+        xvfb-run -a ../slides $debug "err/$name.slides" 640 360 > "out/$name.log" 2>&1
     then
         echo "FAIL $name    (the document was accepted)"
         fail=1
@@ -140,7 +146,7 @@ pdf () {
     shift 2
     want "$name" || return 0
     rm -f "out/$name.pdf"
-    ../slides --pdf "out/$name.pdf" "$@" > "out/$name.log" 2>&1
+    ../slides --pdf "out/$name.pdf" $debug "$@" > "out/$name.log" 2>&1
     n=$(grep -a -c "/Type /Page " "out/$name.pdf" 2>/dev/null)
     if [ "$n" = "$pages" ]; then
         echo "OK   $name"

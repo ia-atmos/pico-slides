@@ -85,6 +85,7 @@ recommendation. Listed on 2026-11-25.
 | #99 | Excerpt, bad: a local hides a name of the file with no error (`val kind = ...` then `kind@kind`) | shown 2026-12-02; of the language |
 | #100 | What to do about #99? | answered 2026-12-02: (a) proposed; atmos-lang measured 14 ports and advises rejecting for the same file only (not runtime, not environments), now atmos-lang#177 for the author |
 | #101 | Rename the last local that hides a name of the file (`kind`, the rich parser) now? | answered 2026-12-02: (a) yes, now `seg` |
+| #102 | The new command line of atmos (lang a4c48e5: no -t, --build, ATMOS_*) | answered 2026-12-02: (a) now; done: `--test`, `build=` in the .cfg files, `slides --debug=<list>` passed as it is, `tst/run.sh --asan`; lang e72c4cb5 |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
