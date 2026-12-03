@@ -92,7 +92,7 @@ recommendation. Listed on 2026-11-25.
 | #106 | Lang main (e5f79c7 and later): `import` in the data of X.loadx, `iter.fields` (#93), loops over strings, lazy `iter.map`/`iter.filter` | answered 2026-12-03: (a) all; done: `import "theme.atm"` in tst/theme.slides and the docs; `loop k,v in iter.fields(n)`; `loop _, ch in g.s`; `vector.of` for the marks and the slides. Also needed, not announced: `tag(n)` instead of `n.tag` (atmos-lang#180), and the local `tag` renamed `name` (the rule now covers the runtime) |
 | #107 | Excerpt, idiomatic: `loop k,v in iter.fields(n)` in `check_fields` | shown 2026-12-03 |
 | #108 | Excerpt, bad: two `vector.of` in the marks, the first only to count the kept items from 0 (a view keeps the original keys) | shown 2026-12-03; of the language |
-| #109 | Propose a view that numbers the members of a walk (`iter.indexed`, `iter.enumerate`)? | sent to atmos-iter 2026-12-03, to be discussed there with the author; waiting |
+| #109 | Propose a view that numbers the members of a walk (`iter.indexed`, `iter.enumerate`)? | decided in atmos-iter#50a (2026-12-03): the combinators keep the keys, only the sinks renumber (`to.vector`); no `iter.indexed`. Our snapshot stays; when `to.*` is merged (branch `next`), `vector.of` becomes `to.vector` |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
