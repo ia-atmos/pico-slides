@@ -1,4 +1,4 @@
-;; a theme: only definitions, included by theme.slides
+;; a theme: only definitions, imported by theme.slides
 FONT  = [ file="../res/DejaVuSans.ttf" ]
 BG    = :navy
 COLOR = [ fg=:white, bg=BG ]

@@ -76,7 +76,7 @@ recommendation. Listed on 2026-11-25.
 | #90 | Excerpt, idiomatic: `Slides.is(s, :Slide) => ...`, `src/slides.atm:296`, one test for every type and tag | shown 2026-11-27; approved 2026-11-27 |
 | #91 | Excerpt, bad: the first branch of `Slides.is`, the type names written by hand (`T == :string` or ...); a node tagged `:table` would collide | shown 2026-11-27; of the language: no test for "a type name". #92: (a) kept as it is, the collision written in doc/design.md |
 | #92 | What to do with #91? | answered 2026-11-27: (a) keep it, and note in doc/design.md that no tag may be a type name |
-| #93 | `iter.fields` is on ia-atmos/lang main (7e7778c, from #81): bump `LANG_SHA` and use it in `Slides.check_fields`? | open: the author only took note (2026-12-01) |
+| #93 | `iter.fields` is on ia-atmos/lang main (7e7778c, from #81): bump `LANG_SHA` and use it in `Slides.check_fields`? | done 2026-12-03 with #106 |
 | #94 | env-pico no longer builds its own compiler: the include plan of atmos-lang, steps 1 and 2 | done 2026-12-02 (env-pico fully adapted, atmos-lang gave the turn): `src/main.cfg` and `exs/program/main.cfg` give the environment; `slides` only passes arguments to `deps/lang/atmos --build build/ src/main`; `slides.atm` is a closed module (`val Slides = import "slides.atm"`, ends with `Slides`); lang cbb94fc7, env-pico 5b0f576a; 60 tests plain and under ASAN |
 | #95 | Excerpt, idiomatic: `val Slides = import "slides.atm"`, `src/main.atm:11` | shown 2026-12-02 |
 | #96 | Excerpt, bad: the prefix `Slides.` on every name of a closed module, which made all of them public | shown 2026-12-02; of the port |
@@ -89,6 +89,7 @@ recommendation. Listed on 2026-11-25.
 | #103 | Excerpt, idiomatic: `src/main.cfg`, what the build needs as data beside the program | shown 2026-12-02; acknowledged |
 | #104 | Excerpt, bad: `$debug` repeated in 4 calls of `tst/run.sh`; a new call may forget it | shown 2026-12-02; acknowledged; of the port (one function to run `../slides`) |
 | #105 | The new rule of atmos (lang 56abc1b, atmos-lang#178, the author #179): a name is declared once in a block and its inner blocks | done 2026-12-02: `place` (`rx, ry` inside the if), the plain line of rich text (`row`, `w`); `kind` was already `seg` (#101); lang 56abc1b1 |
+| #106 | Lang main (e5f79c7 and later): `import` in the data of X.loadx, `iter.fields` (#93), loops over strings, lazy `iter.map`/`iter.filter` | answered 2026-12-03: (a) all; done: `import "theme.atm"` in tst/theme.slides and the docs; `loop k,v in iter.fields(n)`; `loop _, ch in g.s`; `vector.of` for the marks and the slides. Also needed, not announced: `tag(n)` instead of `n.tag` (atmos-lang#180), and the local `tag` renamed `name` (the rule now covers the runtime) |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.

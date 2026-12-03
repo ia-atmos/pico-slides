@@ -1,6 +1,6 @@
-;; an included theme, with one of its names replaced before the include
+;; an imported theme, with one of its names replaced before the import
 BG = :maroon
-include "theme.atm"
+import "theme.atm"
 
 :Slides [ font=FONT, color=COLOR,
     :Slide [ title="A theme",

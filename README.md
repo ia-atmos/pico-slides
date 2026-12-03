@@ -35,7 +35,7 @@ nodes, as data, and the engine lays it out and shows it:
   not fit in its rectangle is an error, when the document is loaded.
 - `anim=true` in a composite makes its children appear one per key,
   and a section starts with its table of contents, unless `toc=false`.
-- A file may define names for what repeats, and `include` a theme with
+- A file may define names for what repeats, and `import` a theme with
   the names that many presentations share.
 
 The format is in [`doc/design.md`](doc/design.md), with the decisions

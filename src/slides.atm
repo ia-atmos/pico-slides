@@ -71,8 +71,8 @@ func err (loc, msg) {
 
 ;; the place of the child `i` of the node at `loc`, for messages
 func sub (loc, i, k) {
-    val tag = if is(k, :table) => tostring(k.tag) => "text"
-    loc ++ " > " ++ i ++ ":" ++ tag
+    val name = if is(k, :table) => tostring(tag(k)) => "text"
+    loc ++ " > " ++ i ++ ":" ++ name
 }
 
 ;; `v` is of the type `T` (:string, :number, :boolean, or :table), or a
@@ -223,10 +223,7 @@ func check_group (loc, name, g, kinds) {
 ;; Checks the named fields of the node `n`: `own` has those of its tag,
 ;; and `block` tells if it also takes those of a block.
 func check_fields (loc, n, own, block) {
-    loop k,v in n {
-        if is(k, :number) {
-            skip
-        }
+    loop k,v in iter.fields(n) {
         val want = own@k || (block && fields.block@k) || fields.common@k
         ifs {
             !want => err(loc, "unknown field : " ++ tostring(k))
@@ -255,12 +252,12 @@ func check_block (loc, n) {
     if is(n, :string) {
         return
     }
-    if !(is(n, :table) && is(n.tag, :string)) {
+    if !(is(n, :table) && is(tag(n), :string)) {
         err(loc, "expected a block")
     }
-    val own = blocks@(n.tag)
+    val own = blocks@(tag(n))
     if own == nil {
-        err(loc, "unknown block : :" ++ n.tag)
+        err(loc, "unknown block : :" ++ tag(n))
     }
     check_fields(loc, n, own, true)
     ifs {
@@ -684,8 +681,7 @@ func rich (str, st, h, maxw) {
             val g = segs@j
             val fn = rich_font(st, g.k)
             var piece = ""
-            loop c in #g.s {
-                val ch = string.sub(g.s, c, c)
+            loop _, ch in g.s {
                 if ch == " " {
                     if piece != "" {
                         set word@+ = [ s=piece, fn=fn ]
@@ -923,7 +919,9 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     ;; and their space: the widest one, for the texts to align
     val marks = if !written => [] => (
         iter.filter(#n, \{ !is(n@it, :List) })
+            -> vector.of        ;; the items with a marker, counted from 0
             -> iter.map(\(_, j) { wrap(mark_label(mark, j), st.file, line, 0, false) })
+            -> vector.of
     )
     val widest = iter.max(marks, \{ it.w })
     val labw = if widest => widest.w => 0
@@ -968,7 +966,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
             }
             else => {
                 if !(k.rect && k.rect.h) {
-                    err(me, "a :" ++ k.tag ++ " in a :List needs a height (rect.h)")
+                    err(me, "a :" ++ tag(k) ++ " in a :List needs a height (rect.h)")
                 }
                 val h = k.rect.h * Hc
                 val ist = style(cst, nil)
@@ -1185,10 +1183,11 @@ func flat (L, doc) {
 ;; the slide being laid out.
 func layout (doc, w, h) {
     val L = [ W=w, H=h, ctr=0, sections=[] ]
+    ;; a vector, made once: the layout of a slide sets `L` as it goes
     val slides = iter.map(flat(L, doc), \(e) {
         if e.toc => lay_toc(L, e.section, e.up, e.loc)
                  => lay_slide(L, e.n, e.up, e.loc)
-    })
+    }) -> vector.of
     [ W=w, H=h, slides=slides ]
 }
 

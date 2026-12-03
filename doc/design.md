@@ -524,7 +524,7 @@ Not decided.
   ```
   Text  : { Def } Value
   Def   : ID `=´ Value
-        | `include´ STR
+        | `import´ STR
   Value : (as in X.load) | ID
   ```
 
@@ -532,10 +532,10 @@ Not decided.
     of a field. There is **no spread** and no merge of fields.
   - Each use is a deep copy, so the result is still a tree.
   - A name sees only the names defined before it.
-  - An `include` reads the definitions of another file, which is how a
+  - An `import` reads the definitions of another file, which is how a
     **theme** is shared by many documents.
   - The first definition of a name holds: a document replaces a name of
-    a theme by defining it before the `include` (`tst/theme.slides`).
+    a theme by defining it before the `import` (`tst/theme.slides`).
 
   ```
   BIG  = [ size=0.08 ]
