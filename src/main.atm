@@ -9,6 +9,7 @@
 ;; the program ends. The script `slides` gives these arguments. The
 ;; environment, pico, comes from `main.cfg`.
 
+import io, os, to, data, string
 val Slides = import "slides.atm"
 
 val path, w, h, fit, prefix = ...
@@ -17,7 +18,7 @@ if path == nil {
     print("usage: main.atm <file> [<width> <height> [<fit> [<prefix>]]]")
     os.exit(1)
 }
-if (fit != nil) && (fit != "stretch") && (fit != "bars") {
+if (fit != nil) && (fit !? ("stretch")) && (fit !? ("bars")) {
     print("slides : invalid fit : expected stretch or bars")
     os.exit(1)
 }
@@ -28,7 +29,7 @@ if f == nil {
     os.exit(1)
 }
 
-pin doc = X.loadx(io.read(f, :all))
+pin doc = data.loadx(io.read(f, :all))
 Slides.check(doc)
 
 pico.open [ title="pico-slides" ]
@@ -36,8 +37,8 @@ pico.set.aids(false)
 pico.set.layer(pico.layer.window)
 pico.set.effect [ color=:black ]       ;; the bars of `--fit=bars`
 pico.set.scene [ dim=['!',
-    w=(tonumber(w) || Slides.dflt.win.w),
-    h=(tonumber(h) || Slides.dflt.win.h),
+    w=(to.number(w) || Slides.dflt.win.w),
+    h=(to.number(h) || Slides.dflt.win.h),
 ] ]
 pico.set.layer(pico.layer.world)
 
@@ -46,5 +47,5 @@ if prefix == nil {
 } else {
     pico.set.expert(true, true)         ;; as fast as possible
     val n = await Slides.Export(doc, prefix)
-    print("slides : " ++ n ++ " pages")
+    print(string.format("slides : %d pages", n))
 }

@@ -74,7 +74,8 @@ tmp="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
 cd "$(dirname "$file")" || exit 1
-"$ATMOS/atmos" --test $debug "$ROOT/src/main" "$(basename "$file")" \
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy PICO_TESTS=1 \
+    "$ATMOS/atmos" $debug "$ROOT/src/main" "$(basename "$file")" \
     "${1:-1920}" "${2:-1080}" "$fit" "$tmp/page-" || exit 1
 "$ROOT/deps/png2pdf" "$pdf" "$tmp"/page-*.png || exit 1
 echo "slides : $pdf"

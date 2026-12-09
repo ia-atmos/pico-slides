@@ -110,7 +110,7 @@ environment).
 | Path | What |
 |---|---|
 | `src/slides.atm` | the engine, a closed module: `Slides.check`, `Slides.layout`, `Slides.Play` |
-| `src/main.atm` | plays a file of data, read with `X.loadx` |
+| `src/main.atm` | plays a file of data, read with `data.loadx` |
 | `src/main.cfg` | the environment of `src/main.atm`: pico, in `deps/env-pico/` |
 | `slides` | runs `src/main` from the directory of the file, building into `build/`; `--pdf` writes a PDF |
 | `tools/png2pdf.c` | joins images in a PDF, one per page |

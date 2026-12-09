@@ -45,14 +45,14 @@ children (`:Slide`, `:Row`).
 
 A string where a block is expected is the short form of `:text [...]`.
 The engine tests a node with `is(v, T)` (in `src/slides.atm`): `T` is a tag, or a
-type name (`:string`, `:number`, `:boolean`, `:table`); a string is a
-`:text` and no other tag, so a text of the document such as `"Slide"`
-is never taken for a node (#82, #89). Since a tag is a string at run
-time, a tag spelled as a type name (`:table`) would be read as the type:
-no tag of the vocabulary may be one (#92).
+type name (`:bytes`, `:number`, `:boolean`, `:table`, `:tag`); a text
+(bytes) is a `:text` and no other tag, so a text of the document such
+as `"Slide"` is never taken for a node (#82, #89). A tag spelled as a
+type name (`:table`) is read as the type: no tag of the vocabulary may
+be one (#92).
 
 The whole document is data: constructors, strings, numbers, and tags,
-with no functions. It can be read with `X.load`.
+with no functions. It can be read with `data.load`.
 
 ## Grammar (#3a, #5a, #8a)
 
@@ -494,7 +494,7 @@ A vectorial PDF, from the same frames, is a later option (#41b).
 
 A page is a slide.
 
-A document is played from a file of data, read with `X.loadx`
+A document is played from a file of data, read with `data.loadx`
 (`./slides file`), or from an Atmos program that builds the table and
 awaits `Slides.Play(doc)`, where a template is a function that builds
 nodes (`exs/program/main.atm`).
@@ -516,7 +516,7 @@ Not decided.
 
 ## Depends on other sessions
 
-- **`X.loadx`** (session `atmos-loadx`, in `ia-atmos/lang`): a loader
+- **`data.loadx`** (was `X.loadx`; session `atmos-loadx`, in `ia-atmos/lang`): a loader
   of data that accepts names, so that a value that repeats is written
   once. Agreed with the author on 2026-11-20 and in `main` of
   `ia-atmos/lang` (manual, section "Load with Names").
@@ -525,7 +525,7 @@ Not decided.
   Text  : { Def } Value
   Def   : ID `=´ Value
         | `import´ STR
-  Value : (as in X.load) | ID
+  Value : (as in data.load) | ID
   ```
 
   - A name is used as a value only: a positional entry, or the value

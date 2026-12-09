@@ -18,6 +18,9 @@
 ;; with the anchors of pico, so that the world may change its size with
 ;; no new layout (#71). A task draws each frame.
 
+import to, math, string, iter, vector, io, data
+val ask = import is        ;; `is` is the name of a function here
+
 pin pts  = []           ;; cache: font -> line height -> point size
 pin kind = []           ;; the kinds of values of a field (see CHECK)
 
@@ -58,7 +61,7 @@ pin blocks = [
     Box   = [ border=[ size=:pos, color=:color ] ],
     text  = [],
     image = [],
-    @("text.rich") = [],
+    @:text.rich = [],
 ]
 
 ;; ------------------------------------------------------------------------
@@ -71,20 +74,20 @@ func err (loc, msg) {
 
 ;; the place of the child `i` of the node at `loc`, for messages
 func sub (loc, i, k) {
-    val name = if is(k, :table) => tostring(tag(k)) => "text"
-    loc ++ " > " ++ i ++ ":" ++ name
+    val name = if is(k, :table) => tag(k) => :text
+    string.format("%s > %d:%s", loc, i, name)
 }
 
-;; `v` is of the type `T` (:string, :number, :boolean, or :table), or a
-;; node tagged `T` or a subtype of it. A string is a :text: it is the
-;; short form of `:text [...]`, and it is no other tag.
+;; `v` is of the type `T` (:bytes, :number, :boolean, :table, or :tag, with
+;; their subtypes), or a node tagged `T` or a subtype of it. A text is a
+;; :text: it is the short form of `:text [...]`, and it is no other tag.
 func is (v, T) {
     ifs {
-        (T == :string) || (T == :number) || (T == :boolean) || (T == :table) => {
-            type(v) == T
+        (T == :bytes) || (T == :number) || (T == :boolean) || (T == :table) || (T == :tag) => {
+            ask.type(v, T)
         }
-        type(v) == :string => (T == :text)
-        type(v) == :table  => (v ?? T)
+        ask.type(v, :bytes) => (T == :text)
+        ask.type(v, :table) => ask.tag(v, T)
         else => false
     }
 }
@@ -94,7 +97,7 @@ func is (v, T) {
 ;; ------------------------------------------------------------------------
 
 func is_anchor (a) {
-    if is(a, :string) {
+    if is(a, :tag) {
         (a==:C) || (a==:N) || (a==:S) || (a==:W) || (a==:E) ||
             (a==:NW) || (a==:NE) || (a==:SW) || (a==:SE)
     } else {
@@ -103,7 +106,7 @@ func is_anchor (a) {
 }
 
 func bad (loc, name, what) {
-    err(loc, "invalid " ++ name ++ " : expected " ++ what)
+    err(loc, string.format("invalid %s : expected %s", name, what))
 }
 
 ;; The kinds of values that a field takes: each is a function that
@@ -128,7 +131,7 @@ func kind.pos (loc, name, v) {
 }
 
 func kind.str (loc, name, v) {
-    if !is(v, :string) {
+    if !is(v, :bytes) {
         bad(loc, name, "string")
     }
 }
@@ -136,7 +139,7 @@ func kind.str (loc, name, v) {
 func kind.file (loc, name, v) {
     kind.str(loc, name, v)
     if io.open(v) == nil {
-        err(loc, "invalid " ++ name ++ " : file not found : " ++ v)
+        err(loc, string.format("invalid %s : file not found : %s", name, v))
     }
 }
 
@@ -151,12 +154,12 @@ func kind.color (loc, name, v) {
 
 func kind.anchor (loc, name, v) {
     if !is_anchor(v) {
-        err(loc, "invalid " ++ name)
+        err(loc, string.format("invalid %s", name))
     }
 }
 
 func kind.mark (loc, name, v) {
-    if !is(v, :string) {
+    if !(is(v, :tag) || is(v, :bytes)) {
         bad(loc, name, ":dot, :none, :num, :alpha, or a string")
     }
 }
@@ -170,7 +173,7 @@ func kind.aspect (loc, name, v) {
 }
 
 func kind.rect (loc, name, r) {
-    if !(is(r, :table) && (r@0 == '%')) {
+    if !(is(r, :table) && ((r@0 == '%') || (r@0 ?? ("%")))) {
         bad(loc, name, "['%', ...]")
     }
     loop k,v in r {
@@ -183,10 +186,10 @@ func kind.rect (loc, name, r) {
             }
             (k==:x) || (k==:y) || (k==:w) || (k==:h) => {
                 if !is(v, :number) {
-                    err(loc, "invalid rect : expected number in " ++ k)
+                    err(loc, string.format("invalid rect : expected number in %s", k))
                 }
             }
-            else => err(loc, "invalid rect : unknown field : " ++ tostring(k))
+            else => err(loc, string.format("invalid rect : unknown field : %s", k))
         }
     }
     if (r.x == nil) != (r.y == nil) {
@@ -200,7 +203,7 @@ func kind.rect (loc, name, r) {
 ;; the title of a slide: a string, or a text with its own style
 func kind.title (loc, name, v) {
     ifs {
-        is(v, :string) => nil
+        is(v, :bytes) => nil
         is(v, :text) => check_block(loc ++ " > title", v)
         else => bad(loc, name, "string, :text, or :text.rich")
     }
@@ -213,20 +216,20 @@ func check_group (loc, name, g, kinds) {
     loop k,v in g {
         val want = kinds@k
         if want == nil {
-            err(loc, "invalid " ++ name ++ " : unknown field : " ++ tostring(k))
+            err(loc, string.format("invalid %s : unknown field : %s", name, k))
         }
         val f = kind@want
-        f(loc, name ++ "." ++ k, v)
+        f(loc, string.format("%s.%s", name, k), v)
     }
 }
 
 ;; Checks the named fields of the node `n`: `own` has those of its tag,
 ;; and `block` tells if it also takes those of a block.
 func check_fields (loc, n, own, block) {
-    loop k,v in iter.fields(n) {
+    loop k,v in n -> iter.nv {
         val want = own@k || (block && fields.block@k) || fields.common@k
         ifs {
-            !want => err(loc, "unknown field : " ++ tostring(k))
+            !want => err(loc, string.format("unknown field : %s", k))
             is(want, :table) => check_group(loc, k, v, want)
             else => {
                 val f = kind@want
@@ -237,7 +240,7 @@ func check_fields (loc, n, own, block) {
 }
 
 func check_text (loc, n) {
-    if (#n != 1) || !is(n@0, :string) {
+    if (#n != 1) || !is(n@0, :bytes) {
         err(loc, "expected a single string")
     }
 }
@@ -249,15 +252,15 @@ func check_kids (loc, n) {
 }
 
 func check_block (loc, n) {
-    if is(n, :string) {
+    if is(n, :bytes) {
         return
     }
-    if !(is(n, :table) && is(tag(n), :string)) {
+    if !(is(n, :table) && (tag(n) != nil)) {
         err(loc, "expected a block")
     }
     val own = blocks@(tag(n))
     if own == nil {
-        err(loc, "unknown block : :" ++ tag(n))
+        err(loc, string.format("unknown block : %t", tag(n)))
     }
     check_fields(loc, n, own, true)
     ifs {
@@ -296,22 +299,22 @@ func check (doc) {
         ifs {
             is(s, :Slide) => {
                 set n = n + 1
-                check_slide("slide " ++ n, s)
+                check_slide(string.format("slide %d", n), s)
             }
             is(s, :Section) => {
-                val me = ":Slides > " ++ i ++ ":Section"
+                val me = string.format(":Slides > %d:Section", i)
                 check_fields(me, s, fields.Section, false)
                 kind.str(me, "title", s.title)
                 loop j in #s {
                     val ss = s@j
                     if !is(ss, :Slide) {
-                        err(me ++ " > " ++ j, "expected :Slide")
+                        err(string.format("%s > %d", me, j), "expected :Slide")
                     }
                     set n = n + 1
-                    check_slide("slide " ++ n, ss)
+                    check_slide(string.format("slide %d", n), ss)
                 }
             }
-            else => err(":Slides > " ++ i, "expected :Slide or :Section")
+            else => err(string.format(":Slides > %d", i), "expected :Slide or :Section")
         }
     }
     n
@@ -461,7 +464,8 @@ func cell_h (pt) {
 ;; current font: pico takes a point size, and its line is higher.
 func points (file, h) {
     val hh = math.max(2, math.floor(h))
-    val name = file || ""
+    ;; keyed by a tag: a text is a key by identity
+    val name = if file => to.tag(file, true) => :default
     if !pts@name {
         set pts@name = []
     }
@@ -480,7 +484,7 @@ func points (file, h) {
 }
 
 func text_w (pt, s) {
-    if s == "" {
+    if s ?? ("") {
         0
     } else {
         pico.get.text(['!', h=pt], s).w
@@ -495,12 +499,18 @@ func text_w (pt, s) {
 ;; the string, as they are, blanks included. With `wrap`, a line also
 ;; breaks between words to fit in `maxw`; then the blanks between words
 ;; collapse, and those that start a line are kept, as an indentation.
+;; The pieces of the text `str` between the occurrences of `sep`, each as
+;; new bytes (`vector.slices` gives slices of `str`).
+func pieces (str, sep) {
+    (str, sep) -> iter.slices -> map \{ *"" ++ it } -> to.vector
+}
+
 func wrap (str, file, h, maxw, wraps) {
     val pt = points(file, h)
     pencil_font(file)
     val pitch = math.floor(h)
     val out = [ w=0, h=0, pt=pt, pitch=pitch, lines=[] ]
-    val pars = string.split(str, "\n")
+    val pars = pieces(str, "\n")
     if !wraps {
         loop i in #pars {
             val l = pars@i
@@ -517,22 +527,22 @@ func wrap (str, file, h, maxw, wraps) {
         ;; the blanks that start a line are kept, as an indentation
         var ind = 0
         loop {
-            until string.sub(pars@i, ind, ind) != " "
+            until pars@i@ind != ' '
             set ind = ind + 1
         }
         val dx = if ind == 0 => 0 =>
-            (text_w(pt, "x" ++ string.rep(" ", ind) ++ "x") - one)
-        val words = string.split(pars@i)
+            (text_w(pt, "x" ++ vector.repeat(" ", ind) ++ "x") - one)
+        val words = pieces(pars@i, " ")
         var cur = ""
         var curw = 0
         loop j in #words {
             val word = words@j
-            if word == "" {
+            if word ?? ("") {
                 skip
             }
-            val try = if cur == "" => word => (cur ++ " " ++ word)
+            val try = if cur ?? ("") => word => (cur ++ " " ++ word)
             val w = dx + text_w(pt, try)
-            if (w <= maxw) || (cur == "") {
+            if (w <= maxw) || (cur ?? ("")) {
                 set cur = try
                 set curw = w
             } else {
@@ -541,7 +551,7 @@ func wrap (str, file, h, maxw, wraps) {
                 set curw = dx + text_w(pt, word)
             }
         }
-        set out.lines@+ = [ s=cur, w=curw, dx=(if cur == "" => 0 => dx) ]
+        set out.lines@+ = [ s=cur, w=curw, dx=(if cur ?? ("") => 0 => dx) ]
     }
     loop i in #out.lines {
         set out.w = math.max(out.w, out.lines@i.w)
@@ -558,14 +568,14 @@ func wrap (str, file, h, maxw, wraps) {
 ;; Evaluates to [[s=, k=], ...], with `k` one of :r :b :i :bi :m.
 func rich_parse (line) {
     val segs = []
-    var cur = ""
+    var cur = *""
     var b = false
     var ital = false
     var m = false
     var k = 0
     val n = #line
     val flush = \{
-        if cur != "" {
+        if #cur > 0 {
             val seg = ifs {
                 m        => :m
                 b && ital => :bi
@@ -574,45 +584,44 @@ func rich_parse (line) {
                 else     => :r
             }
             set segs@+ = [ s=cur, k=seg ]
-            set cur = ""
+            set cur = *""
         }
     }
     loop {
         until k >= n
-        val c = string.sub(line, k, k)
+        val c = line@k              ;; a byte
+        val d = line@(k+1)          ;; the next byte, or nil
         ifs {
             m => {
-                if c == "`" {
+                if c == '`' {
                     flush()
                     set m = false
                 } else {
-                    set cur = cur ++ c
+                    set cur@+ = c
                 }
                 set k = k + 1
             }
-            (c == "\\") && ((string.sub(line, k+1, k+1) == "*") ||
-                              (string.sub(line, k+1, k+1) == "`") ||
-                              (string.sub(line, k+1, k+1) == "\\")) => {
-                set cur = cur ++ string.sub(line, k+1, k+1)
+            (c == '\\') && ((d == '*') || (d == '`') || (d == '\\')) => {
+                set cur@+ = d
                 set k = k + 2
             }
-            c == "`" => {
+            c == '`' => {
                 flush()
                 set m = true
                 set k = k + 1
             }
-            (c == "*") && (string.sub(line, k+1, k+1) == "*") => {
+            (c == '*') && (d == '*') => {
                 flush()
                 set b = !b
                 set k = k + 2
             }
-            c == "*" => {
+            c == '*' => {
                 flush()
                 set ital = !ital
                 set k = k + 1
             }
             else => {
-                set cur = cur ++ c
+                set cur@+ = c
                 set k = k + 1
             }
         }
@@ -653,7 +662,7 @@ func rich (str, st, h, maxw) {
     val pt = points(st.file, h)
     val pitch = math.floor(h)
     val out = [ w=0, h=0, pt=pt, pitch=pitch, lines=[] ]
-    val pars = string.split(str, "\n")
+    val pars = pieces(str, "\n")
     val reg = [ file=st.file, b=false, i=false ]
     val sp = tw(reg, pt, "x x") - tw(reg, pt, "xx")
     loop i in #pars {
@@ -680,12 +689,12 @@ func rich (str, st, h, maxw) {
         loop j in #segs {
             val g = segs@j
             val fn = rich_font(st, g.k)
-            var piece = ""
-            loop _, ch in g.s {
-                if ch == " " {
-                    if piece != "" {
+            var piece = *""
+            loop _, ch in g.s {         ;; each byte
+                if ch == ' ' {
+                    if #piece > 0 {
                         set word@+ = [ s=piece, fn=fn ]
-                        set piece = ""
+                        set piece = *""
                     }
                     if word != nil {
                         set words@+ = word
@@ -699,10 +708,10 @@ func rich (str, st, h, maxw) {
                     if word == nil {
                         set word = []
                     }
-                    set piece = piece ++ ch
+                    set piece@+ = ch
                 }
             }
-            if piece != "" {
+            if #piece > 0 {
                 if word == nil {
                     set word = []
                 }
@@ -770,8 +779,8 @@ func lines_at (blk, x, y, ax) {
 }
 
 func overflow (loc, what, by) {
-    err(loc, "text does not fit : " ++ what ++ " exceeds by " ++
-        math.ceil(by) ++ "px")
+    err(loc, string.format("text does not fit : %s exceeds by %dpx",
+        what, math.ceil(by)))
 }
 
 ;; ------------------------------------------------------------------------
@@ -878,12 +887,12 @@ func lay_split (L, n, from, I, st, loc, row) {
     }
     val gap = st.gap * L.H
     var sum = 0
-    loop i in (from, #n-1) {
+    loop i in (from, #n) {
         set sum = sum + span(n@i)
     }
     val all = (if row => I.w => I.h) - gap*(cnt-1)
     var pos = if row => I.x => I.y
-    loop i in (from, #n-1) {
+    loop i in (from, #n) {
         val k = n@i
         val len = all * span(k) / sum
         val R = if row {
@@ -905,8 +914,8 @@ func lay_split (L, n, from, I, st, loc, row) {
 ;; for a `mark` that is written (:num, :alpha, or a string).
 func mark_label (mark, j) {
     ifs {
-        mark == :num   => tostring(j+1) ++ "."
-        mark == :alpha => if j < 26 => (string.char(97+j) ++ ")") => (tostring(j+1) ++ ")")
+        mark == :num   => string.format("%d.", j+1)
+        mark == :alpha => if j < 26 => string.format("%c)", 97+j) => string.format("%d)", j+1)
         else           => mark
     }
 }
@@ -918,12 +927,11 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     ;; the written markers, one for each item that is not a sublist,
     ;; and their space: the widest one, for the texts to align
     val marks = if !written => [] => (
-        iter.filter(#n, \{ !is(n@it, :List) })
-            -> vector.of        ;; the items with a marker, counted from 0
-            -> iter.map(\(_, j) { wrap(mark_label(mark, j), st.file, line, 0, false) })
-            -> vector.of
+        n -> iter.v -> filter \{ !is(it, :List) } -> index
+            -> map(\(j, _) { wrap(mark_label(mark, j), st.file, line, 0, false) })
+            -> to.vector
     )
-    val widest = iter.max(marks, \{ it.w })
+    val widest = marks -> iter.v -> max(\{ it.w }) -> run
     val labw = if widest => widest.w => 0
     val indent = ifs {
         mark == :none => 0
@@ -945,7 +953,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
         var first = line        ;; the height of the first line of the item
         ifs {
             is(k, :text) => {
-                val str = if is(k, :string) => k => k@0
+                val str = if is(k, :bytes) => k => k@0
                 val ist = style(cst, k)
                 if is(k, :table) && k.rect {
                     err(me, "rect is not supported in a text of a :List")
@@ -966,7 +974,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
             }
             else => {
                 if !(k.rect && k.rect.h) {
-                    err(me, "a :" ++ tag(k) ++ " in a :List needs a height (rect.h)")
+                    err(me, string.format("a %t in a :List needs a height (rect.h)", tag(k)))
                 }
                 val h = k.rect.h * Hc
                 val ist = style(cst, nil)
@@ -1071,7 +1079,7 @@ func lay_box (L, n, R, up, loc, fill) {
 ;; Resolves the block `n` in the rectangle `R`, with the style `up` of
 ;; its parent. Evaluates to its frame.
 func lay (L, n, R, up, loc) {
-    if is(n, :string) {
+    if is(n, :bytes) {
         return lay_text(L, n, nil, R, up, loc)
     }
     val me = loc
@@ -1153,7 +1161,7 @@ func flat (L, doc) {
         val s = doc@i
         if is(s, :Slide) {
             set num = num + 1
-            set out@+ = [ n=s, up=base, section=nil, loc=("slide " ++ num) ]
+            set out@+ = [ n=s, up=base, section=nil, loc=string.format("slide %d", num) ]
         } else {
             val sst = style(base, s)
             val sec = #L.sections
@@ -1162,11 +1170,11 @@ func flat (L, doc) {
             val toc = if s.toc != nil => s.toc => (doc.toc != false)
             if toc {
                 set out@+ = [ toc=true, up=sst, section=sec,
-                              loc=("contents of section " ++ (sec+1)) ]
+                              loc=string.format("contents of section %d", sec+1) ]
             }
             loop j in #s {
                 set num = num + 1
-                set out@+ = [ n=s@j, up=sst, section=sec, loc=("slide " ++ num) ]
+                set out@+ = [ n=s@j, up=sst, section=sec, loc=string.format("slide %d", num) ]
             }
             set L.sections@+ = s.title
         }
@@ -1181,13 +1189,16 @@ func flat (L, doc) {
 ;; The context `L` of a layout goes through its functions: the dimension
 ;; of the world, the titles of the sections, and the last step given in
 ;; the slide being laid out.
-func layout (doc, w, h) {
+func layout (src, w, h) {
+    ;; a copy of its own: the frames keep values of the document, which
+    ;; the caller may have pinned
+    val doc = data.copy(src)
     val L = [ W=w, H=h, ctr=0, sections=[] ]
     ;; a vector, made once: the layout of a slide sets `L` as it goes
-    val slides = iter.map(flat(L, doc), \(e) {
+    val slides = flat(L, doc) -> iter.v -> map(\(e) {
         if e.toc => lay_toc(L, e.section, e.up, e.loc)
                  => lay_slide(L, e.n, e.up, e.loc)
-    }) -> vector.of
+    }) -> to.vector
     [ W=w, H=h, slides=slides ]
 }
 
@@ -1235,14 +1246,14 @@ func draw (V, f) {
             if l.runs {
                 loop j in #l.runs {
                     val r = l.runs@j
-                    if r.s != "" {
+                    if r.s !? ("") {
                         pencil_rich(r.fn)
                         pico.output.draw.text(r.s, ['%',
                             x=(l.x+r.dx)/W, y=l.y/H, h=f.pt/H, anchor=:NW])
                     }
                 }
             } else {
-                if l.s != "" {
+                if l.s !? ("") {
                     pico.output.draw.text(l.s, ['%',
                         x=l.px/W, y=l.y/H, h=f.pt/H, anchor=[x=l.ax, y=0]])
                 }
@@ -1335,7 +1346,7 @@ task Play (doc, fit) {
                 val go = loop e on :key.dn {
                     val k = e.key
                     ifs {
-                        (k=='Right') || (k=='Down') || (k=='Space') || (k=='PageDown') => {
+                        ((k ?? :Right)) || ((k ?? :Down)) || ((k ?? :Space)) || ((k ?? :PageDown)) => {
                             ifs {
                                 V.step < frames@cur.steps => {
                                     set V.step = V.step + 1
@@ -1347,7 +1358,7 @@ task Play (doc, fit) {
                                 }
                             }
                         }
-                        (k=='Left') || (k=='Up') || (k=='Backspace') || (k=='PageUp') => {
+                        ((k ?? :Left)) || ((k ?? :Up)) || ((k ?? :Backspace)) || ((k ?? :PageUp)) => {
                             ifs {
                                 V.step > 0 => {
                                     set V.step = V.step - 1
@@ -1359,12 +1370,12 @@ task Play (doc, fit) {
                                 }
                             }
                         }
-                        k == 'Home' => {
+                        (k ?? :Home) => {
                             set cur = 0
                             set V.step = 0
                             break :go
                         }
-                        k == 'End' => {
+                        (k ?? :End) => {
                             set cur = last
                             set V.step = frames@cur.steps
                             break :go
@@ -1373,7 +1384,7 @@ task Play (doc, fit) {
                             set fs = !fs
                             pico.set.app [ fullscreen=fs ]
                         }
-                        (k == 'Escape') || (k == 'Q') => {
+                        ((k ?? :Escape)) || ((k ?? :Q)) => {
                             break :quit
                         }
                     }
