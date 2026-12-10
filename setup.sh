@@ -15,7 +15,7 @@
 set -e
 cd "$(dirname "$(realpath "$0")")"
 
-LANG_SHA=387e50bb0cfa66375af5eaa89602dc01dc73d426
+LANG_SHA=4d0034a56ac01c1ff89ff967f536f181c5d4295f
 PICO_SHA=d77d6f9196f3dda6d6c4c7290888ba8bd1f58e94
 
 fetch () {  # <dir> <url> <commit>

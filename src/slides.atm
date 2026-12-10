@@ -465,7 +465,7 @@ func cell_h (pt) {
 func points (file, h) {
     val hh = math.max(2, math.floor(h))
     ;; keyed by a tag: a text is a key by identity
-    val name = if file => to.tag(file, true) => :default
+    val name = if file => to.tag(file, :hash) => :default
     if !pts@name {
         set pts@name = []
     }
