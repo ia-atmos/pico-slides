@@ -25,10 +25,10 @@
             :text ["A text that is long enough to break in some lines, aligned to the center."],
             :text ["A text that is long enough to break in some lines, aligned to the east.", anchor=:E],
         ],
-        :text ['''first line
+        :text ["""first line
 second line
 
-fourth line, after an empty one''', anchor=:NW, color=[fg=:blue]],
+fourth line, after an empty one""", anchor=:NW, color=[fg=:blue]],
     ],
     :Slide [ title=:text ["A title to the west, in red", anchor=:W, color=[fg=:red], font=[size=0.06]],
         :Row [
@@ -40,9 +40,9 @@ fourth line, after an empty one''', anchor=:NW, color=[fg=:blue]],
     ],
     :Slide [ title="Blanks are kept, with no wrap",
         :Box [ border=[], cell=[pad=0.02],
-            :text ['''int  x   = 1;      // aligned
+            :text ["""int  x   = 1;      // aligned
 int  yy  = 22;     // in columns
-    four blanks at the start''', font=[file="../res/DejaVuSansMono.ttf"], anchor=:NW],
+    four blanks at the start""", font=[file="../res/DejaVuSansMono.ttf"], anchor=:NW],
         ],
     ],
 ]

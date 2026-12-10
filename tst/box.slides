@@ -6,11 +6,11 @@ MONO = [ file="../res/DejaVuSansMono.ttf", size=0.035 ]
     :Slide [ title="Boxes",
         :Row [
             :Box [ border=[], cell=[pad=0.02],
-                :text ['''#include <stdio.h>
+                :text ["""#include <stdio.h>
 int main (void) {
     printf("Oi Mundo!\n");
     return 0;
-}''', font=MONO, anchor=:NW],
+}""", font=MONO, anchor=:NW],
             ],
             :Col [
                 :Box [ border=[size=0.01, color=:red], color=[bg=:yellow], rect=['%', w=0.6, h=0.5],

@@ -32,25 +32,25 @@ TCOLOR = [ fg=:orange ]
         :Row [ anim=true,
             :Col [ anim=true, span=4,
                 :Box [ border=[], cell=[pad=0.015], span=4,
-                    :text.rich ['''// 01-oi.c
+                    :text.rich ["""// 01-oi.c
 
 #**include** <stdio.h>
 
 **int** **main** (**void**) {
     **printf**("Oi Mundo!\n");
     **return** 0;
-}''', font=MONO, anchor=:NW],
+}""", font=MONO, anchor=:NW],
                 ],
                 :Box [ border=[], cell=[pad=0.015],
-                    :text ['''$ gcc 01-oi.c -o oi.exe
-$ ./oi.exe''', font=MONO, anchor=:NW],
+                    :text ["""$ gcc 01-oi.c -o oi.exe
+$ ./oi.exe""", font=MONO, anchor=:NW],
                 ],
             ],
             :Col [ anim=true, span=3,
                 :Box [ border=[], cell=[pad=0.015], span=4,
-                    :text.rich ['''# 01-oi.py
+                    :text.rich ["""# 01-oi.py
 
-**print**("Oi Mundo!")''', font=MONO, anchor=:NW],
+**print**("Oi Mundo!")""", font=MONO, anchor=:NW],
                 ],
                 :Box [ border=[], cell=[pad=0.015],
                     :text ["$ python2 01-oi.py", font=MONO, anchor=:NW],
@@ -63,7 +63,7 @@ $ ./oi.exe''', font=MONO, anchor=:NW],
         :Row [ anim=true,
             :Col [ anim=true, span=3,
                 :Box [ border=[], cell=[pad=0.015], span=4,
-                    :text.rich ['''// 02-num.c
+                    :text.rich ["""// 02-num.c
 
 #**include** <stdio.h>
 
@@ -72,20 +72,20 @@ $ ./oi.exe''', font=MONO, anchor=:NW],
   **printf**("Escolha um numero: ");
   **scanf**("%d", &num);
   **printf**("Voce escolheu %d\n", num);
-}''', font=SMONO, anchor=:NW],
+}""", font=SMONO, anchor=:NW],
                 ],
                 :Box [ border=[], cell=[pad=0.015],
-                    :text ['''$ gcc 02-num.c -o num.exe
-$ ./num.exe''', font=SMONO, anchor=:NW],
+                    :text ["""$ gcc 02-num.c -o num.exe
+$ ./num.exe""", font=SMONO, anchor=:NW],
                 ],
             ],
             :Col [ span=2,
                 :Box [ border=[], cell=[pad=0.015], span=2,
-                    :text.rich ['''# 02-num.py
+                    :text.rich ["""# 02-num.py
 
 **print**("Escolha um numero:")
 num = **input**()
-**print**("Voce escolheu", num)''', font=SMONO, anchor=:NW],
+**print**("Voce escolheu", num)""", font=SMONO, anchor=:NW],
                 ],
                 :Box [ "" ],
             ],
@@ -96,7 +96,7 @@ num = **input**()
         :Row [ anim=true,
             :Col [ anim=true, span=3,
                 :Box [ border=[], cell=[pad=0.015], span=5,
-                    :text.rich ['''// 03-escolha.c
+                    :text.rich ["""// 03-escolha.c
 
 #**include** <stdio.h>
 
@@ -109,23 +109,23 @@ num = **input**()
   } **else** {
     **printf**("Voce errou!\n");
   }
-}''', font=SMONO, anchor=:NW],
+}""", font=SMONO, anchor=:NW],
                 ],
                 :Box [ border=[], cell=[pad=0.015],
-                    :text ['''$ gcc 03-escolha.c -o escolha.exe
-$ ./escolha.exe''', font=SMONO, anchor=:NW],
+                    :text ["""$ gcc 03-escolha.c -o escolha.exe
+$ ./escolha.exe""", font=SMONO, anchor=:NW],
                 ],
             ],
             :Col [ span=2,
                 :Box [ border=[], cell=[pad=0.015], span=2,
-                    :text.rich ['''# 03-escolha.py
+                    :text.rich ["""# 03-escolha.py
 
 **print**("Escolha entre 1-9:")
 num = **input**()
 **if** num == 5:
   **print**("Voce acertou!")
 **else**:
-  **print**("Voce errou!")''', font=SMONO, anchor=:NW],
+  **print**("Voce errou!")""", font=SMONO, anchor=:NW],
                 ],
                 :Box [ "" ],
             ],
@@ -136,7 +136,7 @@ num = **input**()
         :Row [ anim=true,
             :Col [ anim=true, span=3,
                 :Box [ border=[], cell=[pad=0.015], span=5,
-                    :text.rich ['''// 04-soma.c
+                    :text.rich ["""// 04-soma.c
 
 #**include** <stdio.h>
 
@@ -150,16 +150,16 @@ num = **input**()
     num = (num - 1);
   }
   **printf**("somou %d\n", soma);
-}''', font=SMONO, anchor=:NW],
+}""", font=SMONO, anchor=:NW],
                 ],
                 :Box [ border=[], cell=[pad=0.015],
-                    :text ['''$ gcc 04-soma.c -o soma.exe
-$ ./soma.exe''', font=SMONO, anchor=:NW],
+                    :text ["""$ gcc 04-soma.c -o soma.exe
+$ ./soma.exe""", font=SMONO, anchor=:NW],
                 ],
             ],
             :Col [ span=2,
                 :Box [ border=[], cell=[pad=0.015], span=2,
-                    :text.rich ['''# 04-soma.py
+                    :text.rich ["""# 04-soma.py
 
 **print**("Escolha um numero:")
 num = **input**()
@@ -167,7 +167,7 @@ soma = 0
 **while** num > 0:
   soma = (soma + num)
   num = (num - 1)
-**print**("somou", soma)''', font=SMONO, anchor=:NW],
+**print**("somou", soma)""", font=SMONO, anchor=:NW],
                 ],
                 :Box [ "" ],
             ],
@@ -176,7 +176,7 @@ soma = 0
 
     :Slide [
         :Box [ border=[], cell=[pad=0.015], rect=['%', w=0.6],
-            :text.rich ['''#**include** <stdio.h>
+            :text.rich ["""#**include** <stdio.h>
 **void** **main** (**void**) {
   **int** soma = 0;
   **int** num;
@@ -187,7 +187,7 @@ soma = 0
     num = (num - 1);
   }
   **printf**("somou %d\n", soma);
-}''', font=SMONO, anchor=:NW],
+}""", font=SMONO, anchor=:NW],
         ],
         :image ["img/c-computador.png"],
     ],
@@ -210,8 +210,8 @@ soma = 0
             "Entrada e saída",
             :List [
                 :text.rich ["#**include** <stdio.h>", font=SMONO],
-                :text.rich ['''**printf**("Texto %d texto %d\n", v1, v2);''', font=SMONO],
-                :text.rich ['''**scanf**("%d", &v);  // v deve ser declarado''', font=SMONO],
+                :text.rich ["""**printf**("Texto %d texto %d\n", v1, v2);""", font=SMONO],
+                :text.rich ["""**scanf**("%d", &v);  // v deve ser declarado""", font=SMONO],
             ],
             "Controle de fluxo",
             :List [
