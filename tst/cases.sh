@@ -1,22 +1,22 @@
 # The tests of tst/run.sh.
 
-shots layout   layout.slides   960 540  8 4:dn:Right,6:dn:Right             2 5 7
-shots text     text.slides     960 540 10 4:dn:Right,6:dn:Right,8:dn:Right  2 5 7 9
-shots image    image.slides    960 540  8 4:dn:Right,6:dn:Right             2 5 7
-shots list     list.slides     960 540  8 4:dn:Right,6:dn:Right             2 5 7
-shots sections sections.slides 960 540 12 3:dn:Right,5:dn:End,7:dn:Left,9:dn:Home,10:dn:Left  2 4 6 8 11
+shots layout   layout.slides   960 540  8 4:dn:Arrow.Right,6:dn:Arrow.Right             2 5 7
+shots text     text.slides     960 540 10 4:dn:Arrow.Right,6:dn:Arrow.Right,8:dn:Arrow.Right  2 5 7 9
+shots image    image.slides    960 540  8 4:dn:Arrow.Right,6:dn:Arrow.Right             2 5 7
+shots list     list.slides     960 540  8 4:dn:Arrow.Right,6:dn:Arrow.Right             2 5 7
+shots sections sections.slides 960 540 12 3:dn:Arrow.Right,5:dn:End,7:dn:Arrow.Left,9:dn:Home,10:dn:Arrow.Left  2 4 6 8 11
 RESIZE=3:400:200
 FIT=bars
 shots aspect-resize aspect.slides 800 400 6 -                         2 5
 FIT=bars
 shots aspect   aspect.slides   800 400  3 -                                 2
 shots stretch  stretch.slides  800 400  3 -                                 2
-shots names    names.slides    960 540  6 3:dn:Right                        2 5
-shots anim     anim.slides     960 540 31 3:dn:Right,5:dn:Right,7:dn:Right,9:dn:Right,11:dn:Right,13:dn:Right,15:dn:Right,17:dn:Right,19:dn:Right,21:dn:Left,23:dn:Left,25:dn:Left,27:dn:End,29:dn:Home  2 4 6 8 10 12 14 16 18 20 22 24 26 28 30
+shots names    names.slides    960 540  6 3:dn:Arrow.Right                        2 5
+shots anim     anim.slides     960 540 31 3:dn:Arrow.Right,5:dn:Arrow.Right,7:dn:Arrow.Right,9:dn:Arrow.Right,11:dn:Arrow.Right,13:dn:Arrow.Right,15:dn:Arrow.Right,17:dn:Arrow.Right,19:dn:Arrow.Right,21:dn:Arrow.Left,23:dn:Arrow.Left,25:dn:Arrow.Left,27:dn:End,29:dn:Home  2 4 6 8 10 12 14 16 18 20 22 24 26 28 30
 shots box      box.slides      960 540  3 -                                 2
-shots rich     rich.slides     960 540  6 3:dn:Right                        2 5
-shots marks    marks.slides    960 540  5 3:dn:Right                        2 4
-shots toc      toc.slides      960 540 14 3:dn:Right,5:dn:Right,7:dn:Right,9:dn:Right,11:dn:Right  2 4 6 8 10 12
+shots rich     rich.slides     960 540  6 3:dn:Arrow.Right                        2 5
+shots marks    marks.slides    960 540  5 3:dn:Arrow.Right                        2 4
+shots toc      toc.slides      960 540 14 3:dn:Arrow.Right,5:dn:Arrow.Right,7:dn:Arrow.Right,9:dn:Arrow.Right,11:dn:Arrow.Right  2 4 6 8 10 12
 shots theme    theme.slides    960 540  3 -                                 2
 shots builtin  builtin.slides  640 360  3 -                                 2
 shots square   layout.slides   500 500  3 -                                 2
@@ -26,8 +26,8 @@ RESIZE=3:500:500
 shots resize   layout.slides   960 540  6 -                                 2 5
 
 # the examples
-shots tour     ../exs/tour/tour.slides 960 540 20 3:dn:Right,5:dn:Right,7:dn:Right,9:dn:Right,11:dn:Right,13:dn:Right,15:dn:Right,17:dn:Right  2 4 6 8 10 12 14 16 18
-shots program  ../exs/program/main.atm - - 6 3:dn:Right                     2 5
+shots tour     ../exs/tour/tour.slides 960 540 20 3:dn:Arrow.Right,5:dn:Arrow.Right,7:dn:Arrow.Right,9:dn:Arrow.Right,11:dn:Arrow.Right,13:dn:Arrow.Right,15:dn:Arrow.Right,17:dn:Arrow.Right  2 4 6 8 10 12 14 16 18
+shots program  ../exs/program/main.atm - - 6 3:dn:Arrow.Right                     2 5
 
 refuse overflow-height  "slides : slide 1 > 0:Row > 1:Col > 0:text : text does not fit : height exceeds by"
 refuse overflow-width   "slides : slide 1 > 0:Row > 6:text : text does not fit : width exceeds by"

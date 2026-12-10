@@ -1345,8 +1345,9 @@ task Play (doc, fit) {
                 pin slide = spawn Frame(V, frames@cur)
                 val go = loop e on :key.dn {
                     val k = e.key
+                    val c = e.char
                     ifs {
-                        ((k ?? :Right)) || ((k ?? :Down)) || ((k ?? :Space)) || ((k ?? :PageDown)) => {
+                        (k ?? :Arrow.Right) || (k ?? :Arrow.Down) || (k ?? :Space) || (k ?? :Page.Down) => {
                             ifs {
                                 V.step < frames@cur.steps => {
                                     set V.step = V.step + 1
@@ -1358,7 +1359,7 @@ task Play (doc, fit) {
                                 }
                             }
                         }
-                        ((k ?? :Left)) || ((k ?? :Up)) || ((k ?? :Backspace)) || ((k ?? :PageUp)) => {
+                        (k ?? :Arrow.Left) || (k ?? :Arrow.Up) || (k ?? :Backspace) || (k ?? :Page.Up) => {
                             ifs {
                                 V.step > 0 => {
                                     set V.step = V.step - 1
@@ -1380,11 +1381,11 @@ task Play (doc, fit) {
                             set V.step = frames@cur.steps
                             break :go
                         }
-                        k == 'F' => {
+                        c == 'f' => {
                             set fs = !fs
                             pico.set.app [ fullscreen=fs ]
                         }
-                        ((k ?? :Escape)) || ((k ?? :Q)) => {
+                        (k ?? :Escape) || (c == 'q') => {
                             break :quit
                         }
                     }
