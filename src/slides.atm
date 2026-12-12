@@ -173,7 +173,7 @@ func kind.aspect (loc, name, v) {
 }
 
 func kind.rect (loc, name, r) {
-    if !(is(r, :table) && ((r@0 == '%') || (r@0 ?? ("%")))) {
+    if !(is(r, :table) && (r@0 == '%')) {
         bad(loc, name, "['%', ...]")
     }
     loop k,v in r {
