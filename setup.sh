@@ -16,7 +16,7 @@ set -e
 cd "$(dirname "$(realpath "$0")")"
 
 LANG_SHA=77995ebfb479f11d7431469be2f62a7ed8053671
-PICO_SHA=421e07f6b4a7c0231cc02d5b69bad156fb11c45b
+PICO_SHA=b202c98791c5ba02fb6e6d70ef292dc5216f344e
 
 fetch () {  # <dir> <url> <commit>
     if [ ! -d "deps/$1/.git" ]; then
