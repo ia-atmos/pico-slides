@@ -18,7 +18,7 @@
 ;; with the anchors of pico, so that the world may change its size with
 ;; no new layout (#71). A task draws each frame.
 
-import to, math, string, iter, vector, io, data
+import to, math, iter, vector, io, data
 val ask = import is        ;; `is` is the name of a function here
 
 pin pts  = []           ;; cache: font -> line height -> point size
@@ -75,7 +75,7 @@ func err (loc, msg) {
 ;; the place of the child `i` of the node at `loc`, for messages
 func sub (loc, i, k) {
     val name = if is(k, :table) => tag(k) => :text
-    string.format("%s > %d:%s", loc, i, name)
+    to.stringf("%s > %d:%s", loc, i, name)
 }
 
 ;; `v` is of the type `T` (:bytes, :number, :boolean, :table, or :tag, with
@@ -106,7 +106,7 @@ func is_anchor (a) {
 }
 
 func bad (loc, name, what) {
-    err(loc, string.format("invalid %s : expected %s", name, what))
+    err(loc, to.stringf("invalid %s : expected %s", name, what))
 }
 
 ;; The kinds of values that a field takes: each is a function that
@@ -139,7 +139,7 @@ func kind.str (loc, name, v) {
 func kind.file (loc, name, v) {
     kind.str(loc, name, v)
     if io.open(v) == nil {
-        err(loc, string.format("invalid %s : file not found : %s", name, v))
+        err(loc, to.stringf("invalid %s : file not found : %s", name, v))
     }
 }
 
@@ -154,7 +154,7 @@ func kind.color (loc, name, v) {
 
 func kind.anchor (loc, name, v) {
     if !is_anchor(v) {
-        err(loc, string.format("invalid %s", name))
+        err(loc, to.stringf("invalid %s", name))
     }
 }
 
@@ -186,10 +186,10 @@ func kind.rect (loc, name, r) {
             }
             (k==:x) || (k==:y) || (k==:w) || (k==:h) => {
                 if !is(v, :number) {
-                    err(loc, string.format("invalid rect : expected number in %s", k))
+                    err(loc, to.stringf("invalid rect : expected number in %s", k))
                 }
             }
-            else => err(loc, string.format("invalid rect : unknown field : %s", k))
+            else => err(loc, to.stringf("invalid rect : unknown field : %s", k))
         }
     }
     if (r.x == nil) != (r.y == nil) {
@@ -216,10 +216,10 @@ func check_group (loc, name, g, kinds) {
     loop k,v in g {
         val want = kinds@k
         if want == nil {
-            err(loc, string.format("invalid %s : unknown field : %s", name, k))
+            err(loc, to.stringf("invalid %s : unknown field : %s", name, k))
         }
         val f = kind@want
-        f(loc, string.format("%s.%s", name, k), v)
+        f(loc, to.stringf("%s.%s", name, k), v)
     }
 }
 
@@ -229,7 +229,7 @@ func check_fields (loc, n, own, block) {
     loop k,v in n -> iter.nv {
         val want = own@k || (block && fields.block@k) || fields.common@k
         ifs {
-            !want => err(loc, string.format("unknown field : %s", k))
+            !want => err(loc, to.stringf("unknown field : %s", k))
             is(want, :table) => check_group(loc, k, v, want)
             else => {
                 val f = kind@want
@@ -260,7 +260,7 @@ func check_block (loc, n) {
     }
     val own = blocks@(tag(n))
     if own == nil {
-        err(loc, string.format("unknown block : %t", tag(n)))
+        err(loc, to.stringf("unknown block : %t", tag(n)))
     }
     check_fields(loc, n, own, true)
     ifs {
@@ -299,22 +299,22 @@ func check (doc) {
         ifs {
             is(s, :Slide) => {
                 set n = n + 1
-                check_slide(string.format("slide %d", n), s)
+                check_slide(to.stringf("slide %d", n), s)
             }
             is(s, :Section) => {
-                val me = string.format(":Slides > %d:Section", i)
+                val me = to.stringf(":Slides > %d:Section", i)
                 check_fields(me, s, fields.Section, false)
                 kind.str(me, "title", s.title)
                 loop j in #s {
                     val ss = s@j
                     if !is(ss, :Slide) {
-                        err(string.format("%s > %d", me, j), "expected :Slide")
+                        err(to.stringf("%s > %d", me, j), "expected :Slide")
                     }
                     set n = n + 1
-                    check_slide(string.format("slide %d", n), ss)
+                    check_slide(to.stringf("slide %d", n), ss)
                 }
             }
-            else => err(string.format(":Slides > %d", i), "expected :Slide or :Section")
+            else => err(to.stringf(":Slides > %d", i), "expected :Slide or :Section")
         }
     }
     n
@@ -779,7 +779,7 @@ func lines_at (blk, x, y, ax) {
 }
 
 func overflow (loc, what, by) {
-    err(loc, string.format("text does not fit : %s exceeds by %dpx",
+    err(loc, to.stringf("text does not fit : %s exceeds by %dpx",
         what, math.ceil(by)))
 }
 
@@ -914,8 +914,8 @@ func lay_split (L, n, from, I, st, loc, row) {
 ;; for a `mark` that is written (:num, :alpha, or a string).
 func mark_label (mark, j) {
     ifs {
-        mark == :num   => string.format("%d.", j+1)
-        mark == :alpha => if j < 26 => string.format("%c)", 97+j) => string.format("%d)", j+1)
+        mark == :num   => to.stringf("%d.", j+1)
+        mark == :alpha => if j < 26 => to.stringf("%c)", 97+j) => to.stringf("%d)", j+1)
         else           => mark
     }
 }
@@ -974,7 +974,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
             }
             else => {
                 if !(k.rect && k.rect.h) {
-                    err(me, string.format("a %t in a :List needs a height (rect.h)", tag(k)))
+                    err(me, to.stringf("a %t in a :List needs a height (rect.h)", tag(k)))
                 }
                 val h = k.rect.h * Hc
                 val ist = style(cst, nil)
@@ -1161,7 +1161,7 @@ func flat (L, doc) {
         val s = doc@i
         if is(s, :Slide) {
             set num = num + 1
-            set out@+ = [ n=s, up=base, section=nil, loc=string.format("slide %d", num) ]
+            set out@+ = [ n=s, up=base, section=nil, loc=to.stringf("slide %d", num) ]
         } else {
             val sst = style(base, s)
             val sec = #L.sections
@@ -1170,11 +1170,11 @@ func flat (L, doc) {
             val toc = if s.toc != nil => s.toc => (doc.toc != false)
             if toc {
                 set out@+ = [ toc=true, up=sst, section=sec,
-                              loc=string.format("contents of section %d", sec+1) ]
+                              loc=to.stringf("contents of section %d", sec+1) ]
             }
             loop j in #s {
                 set num = num + 1
-                set out@+ = [ n=s@j, up=sst, section=sec, loc=string.format("slide %d", num) ]
+                set out@+ = [ n=s@j, up=sst, section=sec, loc=to.stringf("slide %d", num) ]
             }
             set L.sections@+ = s.title
         }
@@ -1416,7 +1416,7 @@ task Export (doc, prefix) {
         await :draw
         await :frame
         pico.output.screenshot(pico.layer.world,
-            string.format("%s%04d.png", prefix, i+1))
+            to.stringf("%s%04d.png", prefix, i+1))
     }
     #frames
 }
