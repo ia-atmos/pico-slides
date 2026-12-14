@@ -502,7 +502,7 @@ func text_w (pt, s) {
 ;; The pieces of the text `str` between the occurrences of `sep`, each as
 ;; new bytes (`vector.slices` gives slices of `str`).
 func pieces (str, sep) {
-    (str, sep) -> iter.slices -> map \{ *"" ++ it } -> to.vector
+    (str, sep) -> iter.slices -> map \{ data.copy(it) } -> to.vector
 }
 
 func wrap (str, file, h, maxw, wraps) {
@@ -568,7 +568,7 @@ func wrap (str, file, h, maxw, wraps) {
 ;; Evaluates to [[s=, k=], ...], with `k` one of :r :b :i :bi :m.
 func rich_parse (line) {
     val segs = []
-    var cur = *""
+    var cur = data.copy("")
     var b = false
     var ital = false
     var m = false
@@ -584,7 +584,7 @@ func rich_parse (line) {
                 else     => :r
             }
             set segs@+ = [ s=cur, k=seg ]
-            set cur = *""
+            set cur = data.copy("")
         }
     }
     loop {
@@ -689,12 +689,12 @@ func rich (str, st, h, maxw) {
         loop j in #segs {
             val g = segs@j
             val fn = rich_font(st, g.k)
-            var piece = *""
+            var piece = data.copy("")
             loop _, ch in g.s {         ;; each byte
                 if ch == ' ' {
                     if #piece > 0 {
                         set word@+ = [ s=piece, fn=fn ]
-                        set piece = *""
+                        set piece = data.copy("")
                     }
                     if word != nil {
                         set words@+ = word
