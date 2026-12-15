@@ -1220,7 +1220,7 @@ func draw (V, f) {
     val W = V.W
     val H = V.H
     if f.bg != nil {
-        pico.set.pencil [ color=f.bg, shape=[style=:fill] ]
+        pico.set.pencil [ color=f.bg, shape=&[style=:fill] ]
         pico.output.draw.rect(pct(V, f.x, f.y, f.w, f.h))
     }
     if f.border {
@@ -1228,7 +1228,7 @@ func draw (V, f) {
         val b = f.border
         val bx = math.max(b.w/W, 1/V.CW) * W
         val by = math.max(b.w/H, 1/V.CH) * H
-        pico.set.pencil [ color=b.color, shape=[style=:fill] ]
+        pico.set.pencil [ color=b.color, shape=&[style=:fill] ]
         pico.output.draw.rect(pct(V, f.x, f.y, f.w, by))
         pico.output.draw.rect(pct(V, f.x, f.y+f.h-by, f.w, by))
         pico.output.draw.rect(pct(V, f.x, f.y, bx, f.h))
@@ -1266,7 +1266,7 @@ func draw (V, f) {
             if d.step > V.step {
                 skip
             }
-            pico.set.pencil [ color=d.fg, shape=[style=:fill] ]
+            pico.set.pencil [ color=d.fg, shape=&[style=:fill] ]
             pico.output.draw.oval(pct(V, d.x, d.y, d.d, d.d))
         }
     }
