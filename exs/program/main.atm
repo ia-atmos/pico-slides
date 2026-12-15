@@ -36,7 +36,7 @@ pin doc = :Slides [
     ),
 ]
 
-pico.open [ title="pico-slides" ]
-pico.set.dim ['!', w=960, h=540]
+pico.open &[ title="pico-slides" ]
+pico.set.dim &['!', w=960, h=540]
 
 await Slides.Play(doc)

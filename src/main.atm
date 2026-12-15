@@ -32,10 +32,10 @@ if f == nil {
 pin doc = data.loadx(io.read(f, :all))
 Slides.check(doc)
 
-pico.open [ title="pico-slides" ]
+pico.open &[ title="pico-slides" ]
 pico.set.aids(false)
 pico.set.layer(pico.layer.window)
-pico.set.effect [ color=:black ]       ;; the bars of `--fit=bars`
+pico.set.effect &[ color=:black ]       ;; the bars of `--fit=bars`
 pico.set.scene [ dim=['!',
     w=(to.number(w) || Slides.dflt.win.w),
     h=(to.number(h) || Slides.dflt.win.h),
