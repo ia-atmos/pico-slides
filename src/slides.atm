@@ -505,6 +505,16 @@ func pieces (str, sep) {
     (str, sep) -> iter.slices -> map \{ data.copy(it) } -> to.vector
 }
 
+;; The number of blanks that start the text `s`.
+func blanks (s) {
+    var n = 0
+    loop {
+        until s@n != ' '
+        set n = n + 1
+    }
+    n
+}
+
 func wrap (str, file, h, maxw, wraps) {
     val pt = points(file, h)
     pencil_font(file)
@@ -525,21 +535,15 @@ func wrap (str, file, h, maxw, wraps) {
     val one = text_w(pt, "xx")
     loop i in #pars {
         ;; the blanks that start a line are kept, as an indentation
-        var ind = 0
-        loop {
-            until pars@i@ind != ' '
-            set ind = ind + 1
-        }
+        val ind = blanks(pars@i)
         val dx = if ind == 0 => 0 =>
             (text_w(pt, "x" ++ vector.repeat(" ", ind) ++ "x") - one)
-        val words = pieces(pars@i, " ")
+        val words = (pars@i, " ") -> iter.slices -> filter \{ #it > 0 }
+                                  -> map \{ data.copy(it) } -> to.vector
         var cur = ""
         var curw = 0
         loop j in #words {
             val word = words@j
-            if word ?? ("") {
-                skip
-            }
             val try = if cur ?? ("") => word => (cur ++ " " ++ word)
             val w = dx + text_w(pt, try)
             if (w <= maxw) || (cur ?? ("")) {
@@ -712,11 +716,7 @@ func rich (str, st, h, maxw) {
         loop j in #segs {
             set text = text ++ segs@j.s
         }
-        var lead = 0
-        loop {
-            until text@lead != ' '
-            set lead = lead + 1
-        }
+        val lead = blanks(text)
         val indent = lead * sp
         var runs = []
         var x = indent
