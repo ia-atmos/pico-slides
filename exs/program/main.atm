@@ -6,8 +6,6 @@
 
 val Slides = import "../../src/slides.atm"
 
-val FONT = "../../res/DejaVuSans.ttf"
-
 ;; a template: a cover with a title and an author
 func Cover (title, author) {
     :Slide [ color=[bg=:navy, fg=:white],
@@ -28,7 +26,7 @@ func TextAndList (title, text, items) {
 }
 
 pin doc = :Slides [
-    font = [file=FONT],
+    font = [file="../../res/DejaVuSans.ttf"],
     Cover("Templates", "are functions"),
     TextAndList("A template",
         "A function receives the content and builds the nodes.",
