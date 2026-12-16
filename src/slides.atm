@@ -682,9 +682,7 @@ func rich (str, st, h, maxw) {
         ;; the words, each a list of pieces of one font, and the
         ;; blanks that start the line
         val words = []
-        var word = nil
-        var lead = 0
-        var seen = false
+        var word = []
         loop j in #segs {
             val g = segs@j
             val fn = rich_font(st, g.k)
@@ -695,30 +693,29 @@ func rich (str, st, h, maxw) {
                         set word@+ = [ s=piece, fn=fn ]
                         set piece = data.copy("")
                     }
-                    if word != nil {
+                    if #word > 0 {
                         set words@+ = word
-                        set word = nil
-                    }
-                    if !seen {
-                        set lead = lead + 1
-                    }
-                } else {
-                    set seen = true
-                    if word == nil {
                         set word = []
                     }
+                } else {
                     set piece@+ = ch
                 }
             }
             if #piece > 0 {
-                if word == nil {
-                    set word = []
-                }
                 set word@+ = [ s=piece, fn=fn ]
             }
         }
-        if word != nil {
+        if #word > 0 {
             set words@+ = word
+        }
+        var text = data.copy("")
+        loop j in #segs {
+            set text = text ++ segs@j.s
+        }
+        var lead = 0
+        loop {
+            until text@lead != ' '
+            set lead = lead + 1
         }
         val indent = lead * sp
         var runs = []
