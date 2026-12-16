@@ -1207,67 +1207,95 @@ func pct (V, x, y, w, h) {
     ['%', x=x/V.W, y=y/V.H, w=w/V.W, h=h/V.H, anchor=:NW]
 }
 
-;; Draws what is of the frame itself, in `'%'` of the world (#71).
-func draw (V, f) {
+;; The drawing of what is of the frame itself, in `'%'` of the world
+;; (#71), made once: a list of operations, each with the pencil to set
+;; (`pen`) and what to draw (`rect`, `oval`, `img` with `rect`, or `s`
+;; with `pos`). The tables are made here, not at each `:draw`.
+func ops_frame (V, f) {
     val W = V.W
     val H = V.H
+    val ops = []
     if f.bg != nil {
-        pico.set.pencil [ color=f.bg, shape=&[style=:fill] ]
-        pico.output.draw.rect(pct(V, f.x, f.y, f.w, f.h))
+        set ops@+ = [ pen=[ color=f.bg, shape=&[style=:fill] ],
+                      rect=pct(V, f.x, f.y, f.w, f.h) ]
     }
     if f.border {
         ;; at least a pixel of the world as it is now
         val b = f.border
         val bx = math.max(b.w/W, 1/V.CW) * W
         val by = math.max(b.w/H, 1/V.CH) * H
-        pico.set.pencil [ color=b.color, shape=&[style=:fill] ]
-        pico.output.draw.rect(pct(V, f.x, f.y, f.w, by))
-        pico.output.draw.rect(pct(V, f.x, f.y+f.h-by, f.w, by))
-        pico.output.draw.rect(pct(V, f.x, f.y, bx, f.h))
-        pico.output.draw.rect(pct(V, f.x+f.w-bx, f.y, bx, f.h))
+        set ops@+ = [ pen=[ color=b.color, shape=&[style=:fill] ],
+                      rect=pct(V, f.x, f.y, f.w, by) ]
+        set ops@+ = [ rect=pct(V, f.x, f.y+f.h-by, f.w, by) ]
+        set ops@+ = [ rect=pct(V, f.x, f.y, bx, f.h) ]
+        set ops@+ = [ rect=pct(V, f.x+f.w-bx, f.y, bx, f.h) ]
     }
     if f.img {
         val i = f.img
-        pico.output.draw.image(i.path, pct(V, i.x, i.y, i.w, i.h))
+        set ops@+ = [ img=i.path, rect=pct(V, i.x, i.y, i.w, i.h) ]
     }
     if f.lines {
-        pico.set.pencil [ color=f.fg,
-            text=[font=(f.file || true), smooth=true, bold=false, italic=false] ]
+        set ops@+ = [ pen=[ color=f.fg,
+            text=[font=(f.file || true), smooth=true, bold=false, italic=false] ] ]
         loop i in #f.lines {
             val l = f.lines@i
             if l.runs {
                 loop j in #l.runs {
                     val r = l.runs@j
                     if r.s !? ("") {
-                        pencil_rich(r.fn)
-                        pico.output.draw.text(r.s, ['%',
-                            x=(l.x+r.dx)/W, y=l.y/H, h=f.pt/H, anchor=:NW])
+                        set ops@+ = [
+                            pen = [ text=[font=(r.fn.file || true), smooth=true,
+                                          bold=r.fn.b, italic=r.fn.i] ],
+                            s   = r.s,
+                            pos = ['%', x=(l.x+r.dx)/W, y=l.y/H, h=f.pt/H, anchor=:NW],
+                        ]
                     }
                 }
             } else {
                 if l.s !? ("") {
-                    pico.output.draw.text(l.s, ['%',
-                        x=l.px/W, y=l.y/H, h=f.pt/H, anchor=[x=l.ax, y=0]])
+                    set ops@+ = [ s=l.s, pos=['%',
+                        x=l.px/W, y=l.y/H, h=f.pt/H, anchor=[x=l.ax, y=0]] ]
                 }
             }
         }
     }
+    ops
 }
 
-;; Draws a dot of a list.
-func dot (V, d) {
-    pico.set.pencil [ color=d.fg, shape=&[style=:fill] ]
-    pico.output.draw.oval(pct(V, d.x, d.y, d.d, d.d))
+;; The drawing of a dot of a list.
+func ops_dot (V, d) {
+    [ [ pen=[ color=d.fg, shape=&[style=:fill] ], oval=pct(V, d.x, d.y, d.d, d.d) ] ]
 }
 
-;; Draws `x` with `paint` while the step shown (the event `:step [n]`)
-;; is `step` or later.
-task Shown (step, paint, V, x) {
+func paint (ops) {
+    loop i in #ops {
+        val o = ops@i
+        if o.pen {
+            pico.set.pencil(o.pen)
+        }
+        ifs {
+            o.img  => pico.output.draw.image(o.img, o.rect)
+            o.rect => pico.output.draw.rect(o.rect)
+            o.oval => pico.output.draw.oval(o.oval)
+            o.s    => pico.output.draw.text(o.s, o.pos)
+        }
+    }
+}
+
+;; Draws `x` while the step shown (the event `:step [n]`) is `step` or
+;; later. Its drawing (`make`) is made when it is shown, and again when
+;; the world changes its size (the event `:world`).
+task Shown (step, make, V, x) {
     loop {
         await :step -> filter \{ it@0 >= step }
         watching :step -> filter \{ it@0 < step } {
-            loop on :draw {
-                paint(V, x)
+            loop {
+                pin ops = make(V, x)
+                watching :world {
+                    loop on :draw {
+                        paint(ops)
+                    }
+                }
             }
         }
     }
@@ -1279,10 +1307,10 @@ task Shown (step, paint, V, x) {
 ;; each change.
 task Frame (V, f) {
     pin shown = tasks()
-    spawn @shown Shown(f.step, draw, V, f)
+    spawn @shown Shown(f.step, ops_frame, V, f)
     if f.dots {
         loop i in #f.dots {
-            spawn @shown Shown(f.dots@i.step, dot, V, f.dots@i)
+            spawn @shown Shown(f.dots@i.step, ops_dot, V, f.dots@i)
         }
     }
     pin kids = tasks()
@@ -1353,6 +1381,7 @@ task Play (doc, fit) {
                     await :window.resize
                     until !doc.aspect
                     set V.CW, V.CH = world(doc, fit)
+                    emit :world
                 }
                 false
             } with {
