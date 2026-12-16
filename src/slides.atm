@@ -1207,12 +1207,8 @@ func pct (V, x, y, w, h) {
     ['%', x=x/V.W, y=y/V.H, w=w/V.W, h=h/V.H, anchor=:NW]
 }
 
-;; Draws what is of the frame itself, if its step was reached, in `'%'`
-;; of the world (#71).
+;; Draws what is of the frame itself, in `'%'` of the world (#71).
 func draw (V, f) {
-    if f.step > V.step {
-        return
-    }
     val W = V.W
     val H = V.H
     if f.bg != nil {
@@ -1256,24 +1252,37 @@ func draw (V, f) {
             }
         }
     }
-    if f.dots {
-        loop i in #f.dots {
-            val d = f.dots@i
-            if d.step > V.step {
-                skip
+}
+
+;; Draws a dot of a list.
+func dot (V, d) {
+    pico.set.pencil [ color=d.fg, shape=&[style=:fill] ]
+    pico.output.draw.oval(pct(V, d.x, d.y, d.d, d.d))
+}
+
+;; Draws `x` with `paint` while the step shown (the event `:step [n]`)
+;; is `step` or later.
+task Shown (step, paint, V, x) {
+    loop {
+        await :step -> filter \{ it@0 >= step }
+        watching :step -> filter \{ it@0 < step } {
+            loop on :draw {
+                paint(V, x)
             }
-            pico.set.pencil [ color=d.fg, shape=&[style=:fill] ]
-            pico.output.draw.oval(pct(V, d.x, d.y, d.d, d.d))
         }
     }
 }
 
-;; A frame is a task: it draws what is its own, and holds the tasks of
-;; the frames inside it, which draw over it.
+;; A frame is a task: it draws what is its own, from its step on, and
+;; holds the tasks of the frames inside it, which draw over it. The
+;; step shown comes as an event, `:step [n]`, after the spawn and at
+;; each change.
 task Frame (V, f) {
-    spawn {
-        loop on :draw {
-            draw(V, f)
+    pin shown = tasks()
+    spawn @shown Shown(f.step, draw, V, f)
+    if f.dots {
+        loop i in #f.dots {
+            spawn @shown Shown(f.dots@i.step, dot, V, f.dots@i)
         }
     }
     pin kids = tasks()
@@ -1316,9 +1325,10 @@ func world (doc, fit) {
 task Play (doc, fit) {
     check(doc)
     var cur = 0
+    var step = 0            ;; the step shown in the slide `cur`
     ;; what the tasks that draw see: the dimension of the world when the
-    ;; layout was made (W, H) and now (CW, CH), and the step that is shown
-    pin V = [ W=0, H=0, CW=0, CH=0, step=0 ]
+    ;; layout was made (W, H) and now (CW, CH)
+    pin V = [ W=0, H=0, CW=0, CH=0 ]
     par :any {
         ;; F turns the fullscreen on, then off: the state is the place
         ;; in this loop, which outlives a new layout
@@ -1348,42 +1358,45 @@ task Play (doc, fit) {
             } with {
                 loop {
                     pin slide = spawn Frame(V, frames@cur)
+                    emit :step [step]
                     val go = loop e on :key.dn {
                         val k = e.key
                         val c = e.char
                         ifs {
                             (k ?? :Arrow.Right) || (k ?? :Arrow.Down) || (k ?? :Space) || (k ?? :Page.Down) => {
                                 ifs {
-                                    V.step < frames@cur.steps => {
-                                        set V.step = V.step + 1
+                                    step < frames@cur.steps => {
+                                        set step = step + 1
+                                        emit :step [step]
                                     }
                                     cur < last => {
                                         set cur = cur + 1
-                                        set V.step = 0
+                                        set step = 0
                                         break :go
                                     }
                                 }
                             }
                             (k ?? :Arrow.Left) || (k ?? :Arrow.Up) || (k ?? :Backspace) || (k ?? :Page.Up) => {
                                 ifs {
-                                    V.step > 0 => {
-                                        set V.step = V.step - 1
+                                    step > 0 => {
+                                        set step = step - 1
+                                        emit :step [step]
                                     }
                                     cur > 0 => {
                                         set cur = cur - 1
-                                        set V.step = frames@cur.steps
+                                        set step = frames@cur.steps
                                         break :go
                                     }
                                 }
                             }
                             (k ?? :Home) => {
                                 set cur = 0
-                                set V.step = 0
+                                set step = 0
                                 break :go
                             }
                             (k ?? :End) => {
                                 set cur = last
-                                set V.step = frames@cur.steps
+                                set step = frames@cur.steps
                                 break :go
                             }
                             (k ?? :Escape) || (c == 'q') => {
@@ -1409,10 +1422,10 @@ task Export (doc, prefix) {
     val w, h = world(doc)
     pin laid = layout(doc, w, h)
     val frames = laid.slides
-    pin V = [ W=w, H=h, CW=w, CH=h, step=0 ]
+    pin V = [ W=w, H=h, CW=w, CH=h ]
     loop i in #frames {
-        set V.step = frames@i.steps
         pin slide = spawn Frame(V, frames@i)
+        emit :step [frames@i.steps]
         ;; the world holds a drawing from its `:draw` until the clear of
         ;; the next frame, which comes after `:frame`
         await :draw
