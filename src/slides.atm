@@ -571,18 +571,18 @@ func rich_parse (line) {
     var cur = data.copy("")
     var b = false
     var ital = false
-    var m = false
     var k = 0
     val n = #line
-    val flush = \{
+    val face = \{
+        ifs {
+            b && ital => :bi
+            b         => :b
+            ital      => :i
+            else      => :r
+        }
+    }
+    val flush = \(seg) {
         if #cur > 0 {
-            val seg = ifs {
-                m        => :m
-                b && ital => :bi
-                b        => :b
-                ital     => :i
-                else     => :r
-            }
             set segs@+ = [ s=cur, k=seg ]
             set cur = data.copy("")
         }
@@ -592,31 +592,30 @@ func rich_parse (line) {
         val c = line@k              ;; a byte
         val d = line@(k+1)          ;; the next byte, or nil
         ifs {
-            m => {
-                if c == '`' {
-                    flush()
-                    set m = false
-                } else {
-                    set cur@+ = c
-                }
-                set k = k + 1
-            }
             (c == '\\') && ((d == '*') || (d == '`') || (d == '\\')) => {
                 set cur@+ = d
                 set k = k + 2
             }
             c == '`' => {
-                flush()
-                set m = true
+                ;; a code span, up to the next `` ` `` or the end: nothing
+                ;; in it is markup
+                flush(face())
+                set k = k + 1
+                loop {
+                    until (k >= n) || (line@k == '`')
+                    set cur@+ = line@k
+                    set k = k + 1
+                }
+                flush(:m)
                 set k = k + 1
             }
             (c == '*') && (d == '*') => {
-                flush()
+                flush(face())
                 set b = !b
                 set k = k + 2
             }
             c == '*' => {
-                flush()
+                flush(face())
                 set ital = !ital
                 set k = k + 1
             }
@@ -626,7 +625,7 @@ func rich_parse (line) {
             }
         }
     }
-    flush()
+    flush(face())
     segs
 }
 
