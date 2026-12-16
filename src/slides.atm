@@ -1320,81 +1320,87 @@ func world (doc, fit) {
 task Play (doc, fit) {
     check(doc)
     var cur = 0
-    var fs = false
     ;; what the tasks that draw see: the dimension of the world when the
     ;; layout was made (W, H) and now (CW, CH), and the step that is shown
     pin V = [ W=0, H=0, CW=0, CH=0, step=0 ]
-    loop {
-        val w, h = world(doc, fit)
-        pin laid = layout(doc, w, h)
-        val frames = laid.slides
-        val last = #frames - 1
-        set V.W, V.H, V.CW, V.CH = w, h, w, h
-        val quit = par :any {
-            ;; with a fixed `aspect`, a new size of the window is only a
-            ;; new size of the world, drawn in `'%'`; with no `aspect`,
-            ;; the proportion changes, and the layout is made again
-            loop {
-                await :window.resize
-                until !doc.aspect
-                set V.CW, V.CH = world(doc, fit)
-            }
-            false
-        } with {
-            loop {
-                pin slide = spawn Frame(V, frames@cur)
-                val go = loop e on :key.dn {
-                    val k = e.key
-                    val c = e.char
-                    ifs {
-                        (k ?? :Arrow.Right) || (k ?? :Arrow.Down) || (k ?? :Space) || (k ?? :Page.Down) => {
-                            ifs {
-                                V.step < frames@cur.steps => {
-                                    set V.step = V.step + 1
-                                }
-                                cur < last => {
-                                    set cur = cur + 1
-                                    set V.step = 0
-                                    break :go
+    par :any {
+        ;; F turns the fullscreen on, then off: the state is the place
+        ;; in this loop, which outlives a new layout
+        loop {
+            await :key.dn &[char='f']
+            pico.set.app &[ fullscreen=true ]
+            await :key.dn &[char='f']
+            pico.set.app &[ fullscreen=false ]
+        }
+    } with {
+        loop {
+            val w, h = world(doc, fit)
+            pin laid = layout(doc, w, h)
+            val frames = laid.slides
+            val last = #frames - 1
+            set V.W, V.H, V.CW, V.CH = w, h, w, h
+            val quit = par :any {
+                ;; with a fixed `aspect`, a new size of the window is only a
+                ;; new size of the world, drawn in `'%'`; with no `aspect`,
+                ;; the proportion changes, and the layout is made again
+                loop {
+                    await :window.resize
+                    until !doc.aspect
+                    set V.CW, V.CH = world(doc, fit)
+                }
+                false
+            } with {
+                loop {
+                    pin slide = spawn Frame(V, frames@cur)
+                    val go = loop e on :key.dn {
+                        val k = e.key
+                        val c = e.char
+                        ifs {
+                            (k ?? :Arrow.Right) || (k ?? :Arrow.Down) || (k ?? :Space) || (k ?? :Page.Down) => {
+                                ifs {
+                                    V.step < frames@cur.steps => {
+                                        set V.step = V.step + 1
+                                    }
+                                    cur < last => {
+                                        set cur = cur + 1
+                                        set V.step = 0
+                                        break :go
+                                    }
                                 }
                             }
-                        }
-                        (k ?? :Arrow.Left) || (k ?? :Arrow.Up) || (k ?? :Backspace) || (k ?? :Page.Up) => {
-                            ifs {
-                                V.step > 0 => {
-                                    set V.step = V.step - 1
-                                }
-                                cur > 0 => {
-                                    set cur = cur - 1
-                                    set V.step = frames@cur.steps
-                                    break :go
+                            (k ?? :Arrow.Left) || (k ?? :Arrow.Up) || (k ?? :Backspace) || (k ?? :Page.Up) => {
+                                ifs {
+                                    V.step > 0 => {
+                                        set V.step = V.step - 1
+                                    }
+                                    cur > 0 => {
+                                        set cur = cur - 1
+                                        set V.step = frames@cur.steps
+                                        break :go
+                                    }
                                 }
                             }
-                        }
-                        (k ?? :Home) => {
-                            set cur = 0
-                            set V.step = 0
-                            break :go
-                        }
-                        (k ?? :End) => {
-                            set cur = last
-                            set V.step = frames@cur.steps
-                            break :go
-                        }
-                        c == 'f' => {
-                            set fs = !fs
-                            pico.set.app [ fullscreen=fs ]
-                        }
-                        (k ?? :Escape) || (c == 'q') => {
-                            break :quit
+                            (k ?? :Home) => {
+                                set cur = 0
+                                set V.step = 0
+                                break :go
+                            }
+                            (k ?? :End) => {
+                                set cur = last
+                                set V.step = frames@cur.steps
+                                break :go
+                            }
+                            (k ?? :Escape) || (c == 'q') => {
+                                break :quit
+                            }
                         }
                     }
+                    until go == :quit
                 }
-                until go == :quit
+                true
             }
-            true
+            until quit
         }
-        until quit
     }
 }
 
