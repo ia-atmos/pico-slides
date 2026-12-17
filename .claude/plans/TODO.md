@@ -97,6 +97,7 @@ recommendation. Listed on 2026-11-25.
 | #111 | Migrate to lang-next (atmos#201) on branch `lang-next` (author: a) | done 2026-12-09: lang 4c1455d, env-pico c44e327a; 60/60 plain and ASAN, images identical; ~19 text compares → `?? ("x")`, ~17 `++` → `string.format`, rich parser and wrap on bytes, `iter` pipes (marks: `iter.index`, closes #109), `is` via `ask.type`/`ask.tag`, layout copies the doc (pinned), font cache keyed by `to.tag`, PDF export with SDL dummy instead of `--test` |
 | #114 | Move `tools/png2pdf.c` (131 lines: reads PNGs, deflates, writes the PDF) to Atmos (author: a, one move) | on hold 2026-12-14: the author keeps deflate out of lang for now ("fica so no pico-slides... na forma que ja esta"), so png2pdf.c stays; pixels are ready (`pico.get.pixmap`, env-pico dce85f32) for when it resumes |
 | #116 | `b`/`ital` of `rich_parse`: keep as data (1) or a recursive parser (2) | author: 1, kept (2026-12-17); doc/state.md |
+| #117 | env-pico eeaf49d drops key repeats: a held arrow no longer steps many slides | author: 1, accepted (2026-12-17): one step per press |
 
 The table form of `anim` (#6: something that disappears, shows only at
 some keys, or is highlighted) waits for #54 and #55.
