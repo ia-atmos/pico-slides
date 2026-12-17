@@ -27,7 +27,7 @@ in a sequence of behavior.
 | Variable | Where | Why it is data | What would remove it |
 |---|---|---|---|
 | `cur`, `step` | `Play` | the slide and the step shown: the user moves both ways, and to the first and last, so they are a position in a list, an index | nothing; a sequence of awaits cannot go back |
-| `b`, `ital` | `rich_parse` | the style in effect, which goes into each segment (`face()`); markers toggle it, and may overlap (`**a *b** c*`) | a recursive parser, a call per span; but overlapping or unclosed markers would then parse differently (question to the author, #116) |
+| `b`, `ital` | `rich_parse` | the style in effect, which goes into each segment (`face()`); markers toggle it, and may overlap (`**a *b** c*`) | a recursive parser, a call per span; but overlapping or unclosed markers would then parse differently; kept as data (the author, #116: 1) |
 | `L.ctr` | `kid` | the number of the last step given in a slide, which numbers the next one | nothing; it is a counter of numbering |
 | `n`, `num`, `nmark` | `check`, `flat`, `lay_list_at` | numbering of slides and of marks | nothing |
 | `k`, `ind`, `lead` | parsers, `wrap` | indexes into a text | nothing |
