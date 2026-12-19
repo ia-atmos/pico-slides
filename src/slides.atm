@@ -924,7 +924,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     ;; and their space: the widest one, for the texts to align
     val marks = if !written => [] => (
         n -> iter.v -> filter \{ !is(it, :List) } -> index
-            -> map(\(j, _) { wrap(mark_label(mark, j), st.file, line, 0, false) })
+            -> map \(j, _) { wrap(mark_label(mark, j), st.file, line, 0, false) }
             -> to.vector
     )
     val widest = marks -> iter.v -> max(\{ it.w }) -> run
@@ -1191,10 +1191,10 @@ func layout (src, w, h) {
     val doc = data.copy(src)
     val L = [ W=w, H=h, ctr=0, sections=[] ]
     ;; a vector, made once: the layout of a slide sets `L` as it goes
-    val slides = flat(L, doc) -> iter.v -> map(\(e) {
+    val slides = flat(L, doc) -> iter.v -> map \(e) {
         if e.toc => lay_toc(L, e.section, e.up, e.loc)
                  => lay_slide(L, e.n, e.up, e.loc)
-    }) -> to.vector
+    } -> to.vector
     [ W=w, H=h, slides=slides ]
 }
 

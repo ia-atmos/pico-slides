@@ -15,11 +15,11 @@ val Slides = import "slides.atm"
 val path, w, h, fit, prefix = ...
 
 if path == nil {
-    print("usage: main.atm <file> [<width> <height> [<fit> [<prefix>]]]")
+    print "usage: main.atm <file> [<width> <height> [<fit> [<prefix>]]]"
     os.exit(1)
 }
 if (fit != nil) && !is.deep(fit, "stretch") && !is.deep(fit, "bars") {
-    print("slides : invalid fit : expected stretch or bars")
+    print "slides : invalid fit : expected stretch or bars"
     os.exit(1)
 }
 val mode = fit && to.tag(fit, :name)    ;; the text, a tag from here on
