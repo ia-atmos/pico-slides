@@ -1287,7 +1287,9 @@ func paint (ops) {
 ;; the world changes its size (the event `:world`).
 task Shown (step, make, V, x) {
     loop {
+        ::hidden::
         await :step -> filter \{ it@0 >= step }
+        ::shown::
         watching :step -> filter \{ it@0 < step } {
             loop {
                 pin ops = make(V, x)
@@ -1361,8 +1363,10 @@ task Play (doc, fit) {
         ;; F turns the fullscreen on, then off: the state is the place
         ;; in this loop, which outlives a new layout
         loop {
+            ::windowed::
             await :key.dn &[char='f']
             pico.set.app &[ fullscreen=true ]
+            ::fullscreen::
             await :key.dn &[char='f']
             pico.set.app &[ fullscreen=false ]
         }
