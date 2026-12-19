@@ -484,7 +484,7 @@ func points (file, h) {
 }
 
 func text_w (pt, s) {
-    if s ?? ("") {
+    if #s == 0 {
         0
     } else {
         pico.get.text(s, ['!', h=pt]).w
@@ -544,9 +544,9 @@ func wrap (str, file, h, maxw, wraps) {
         var curw = 0
         loop j in #words {
             val word = words@j
-            val try = if cur ?? ("") => word => (cur ++ " " ++ word)
+            val try = if #cur == 0 => word => (cur ++ " " ++ word)
             val w = dx + text_w(pt, try)
-            if (w <= maxw) || (cur ?? ("")) {
+            if (w <= maxw) || (#cur == 0) {
                 set cur = try
                 set curw = w
             } else {
@@ -555,7 +555,7 @@ func wrap (str, file, h, maxw, wraps) {
                 set curw = dx + text_w(pt, word)
             }
         }
-        set out.lines@+ = [ s=cur, w=curw, dx=(if cur ?? ("") => 0 => dx) ]
+        set out.lines@+ = [ s=cur, w=curw, dx=(if #cur == 0 => 0 => dx) ]
     }
     loop i in #out.lines {
         set out.w = math.max(out.w, out.lines@i.w)
@@ -1242,7 +1242,7 @@ func ops_frame (V, f) {
             if l.runs {
                 loop j in #l.runs {
                     val r = l.runs@j
-                    if r.s !? ("") {
+                    if #r.s > 0 {
                         set ops@+ = [
                             pen = [ text=[font=(r.fn.file || true), smooth=true,
                                           bold=r.fn.b, italic=r.fn.i] ],
@@ -1252,7 +1252,7 @@ func ops_frame (V, f) {
                     }
                 }
             } else {
-                if l.s !? ("") {
+                if #l.s > 0 {
                     set ops@+ = [ s=l.s, pos=['%',
                         x=l.px/W, y=l.y/H, h=f.pt/H, anchor=[x=l.ax, y=0]] ]
                 }
