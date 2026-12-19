@@ -9,7 +9,7 @@
 ;; the program ends. The script `slides` gives these arguments. The
 ;; environment, pico, comes from `main.cfg`.
 
-import io, os, to, data, is
+import io, os, to, data
 val Slides = import "slides.atm"
 
 val path, w, h, fit, prefix = ...
@@ -18,7 +18,7 @@ if path == nil {
     print "usage: main.atm <file> [<width> <height> [<fit> [<prefix>]]]"
     os.exit(1)
 }
-if (fit != nil) && !is.deep(fit, "stretch") && !is.deep(fit, "bars") {
+if (fit != nil) && (fit !? ("stretch")) && (fit !? ("bars")) {
     print "slides : invalid fit : expected stretch or bars"
     os.exit(1)
 }

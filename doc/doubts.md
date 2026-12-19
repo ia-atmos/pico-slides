@@ -56,4 +56,4 @@ conservative side, as asked, for the author to check at the end.
 
 - What: the option `--fit` came as a text and was passed to pico as such.
 - Choice: `to.tag(fit, :name)` once, in `src/main.atm`, after the check
-  with `is.deep` (`IDIOMS.md`: text is converted where it enters).
+  with `??` (`IDIOMS.md`: text is converted where it enters).
