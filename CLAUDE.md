@@ -12,3 +12,5 @@
 - No button prompts. A question goes in plain text, with its options
   always enumerated (1, 2 or A, B), so that he answers with the number
   or the letter and may add to it (the author, 2026-12-16, in doom).
+- Number every point of a list, and every open question, so that he can
+  refer to each by its number (the author, 2026-12-18, in atmos).
