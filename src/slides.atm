@@ -453,7 +453,7 @@ func shift (f, dx, dy) {
 ;; ------------------------------------------------------------------------
 
 func pencil_font (file) {
-    pico.set.pencil [ text=[font=(file || true), smooth=true, bold=false, italic=false] ]
+    pico.set.pencil <- [ text=[font=(file || true), smooth=true, bold=false, italic=false] ]
 }
 
 func cell_h (pt) {
@@ -650,7 +650,7 @@ func rich_font (st, k) {
 }
 
 func pencil_rich (fn) {
-    pico.set.pencil [ text=[font=(fn.file || true), smooth=true, bold=fn.b, italic=fn.i] ]
+    pico.set.pencil <- [ text=[font=(fn.file || true), smooth=true, bold=fn.b, italic=fn.i] ]
 }
 
 func tw (fn, pt, s) {
@@ -1342,7 +1342,7 @@ func world (doc, fit) {
             set h = math.floor(w/a)
         }
     }
-    pico.set.scene [ dim=['!', w=w, h=h], fit=(fit || :stretch) ]
+    pico.set.scene <- [ dim=['!', w=w, h=h], fit=(fit || :stretch) ]
     return w, h
 }
 

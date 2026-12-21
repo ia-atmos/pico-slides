@@ -37,7 +37,7 @@ pico.open &[ title="pico-slides" ]
 pico.set.aids(false)
 pico.set.layer(pico.layer.window)
 pico.set.effect &[ color=:black ]       ;; the bars of `--fit=bars`
-pico.set.scene [ dim=['!',
+pico.set.scene <- [ dim=['!',
     w=(to.number(w) || Slides.dflt.win.w),
     h=(to.number(h) || Slides.dflt.win.h),
 ] ]
