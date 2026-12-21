@@ -168,7 +168,7 @@ func kind.aspect (loc, name, v) {
     if !(is(v, :table) && (#v == 2) && is(v[0], :number) && is(v[1], :number) &&
          (v[0] > 0) && (v[1] > 0))
     {
-        bad(loc, name, "[w, h]")      ;; idiom-ok literal-in-parens: a message text, not an index
+        bad(loc, name, "[w, h]")
     }
 }
 
