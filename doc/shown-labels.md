@@ -14,9 +14,9 @@ The step shown comes as the event `:step [n]` (`Play`, `Export`).
 task Shown (step, make, V, x) {
     loop {
         ::hidden::
-        await :step -> filter \{ it@0 >= step }
+        await :step until it[0] >= step
         ::shown::
-        watching :step -> filter \{ it@0 < step } {
+        watching :step until it[0] < step {
             loop {
                 pin ops = make(V, x)
                 watching :world {

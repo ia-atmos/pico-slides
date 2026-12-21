@@ -61,7 +61,7 @@ pin blocks = [
     Box   = [ border=[ size=:pos, color=:color ] ],
     text  = [],
     image = [],
-    @:text.rich = [],
+    .[:text.rich] = [],
 ]
 
 ;; ------------------------------------------------------------------------
@@ -165,15 +165,15 @@ func kind.mark (loc, name, v) {
 }
 
 func kind.aspect (loc, name, v) {
-    if !(is(v, :table) && (#v == 2) && is(v@0, :number) && is(v@1, :number) &&
-         (v@0 > 0) && (v@1 > 0))
+    if !(is(v, :table) && (#v == 2) && is(v[0], :number) && is(v[1], :number) &&
+         (v[0] > 0) && (v[1] > 0))
     {
-        bad(loc, name, "[w, h]")
+        bad(loc, name, "[w, h]")      ;; idiom-ok literal-in-parens: a message text, not an index
     }
 }
 
 func kind.rect (loc, name, r) {
-    if !(is(r, :table) && (r@0 == '%')) {
+    if !(is(r, :table) && (r[0] == '%')) {
         bad(loc, name, "['%', ...]")
     }
     loop k,v in r {
@@ -214,11 +214,11 @@ func check_group (loc, name, g, kinds) {
         bad(loc, name, "table")
     }
     loop k,v in g {
-        val want = kinds@k
+        val want = kinds[k]
         if want == nil {
             err(loc, to.stringf("invalid %s : unknown field : %s", name, k))
         }
-        val f = kind@want
+        val f = kind[want]
         f(loc, to.stringf("%s.%s", name, k), v)
     }
 }
@@ -227,12 +227,12 @@ func check_group (loc, name, g, kinds) {
 ;; and `block` tells if it also takes those of a block.
 func check_fields (loc, n, own, block) {
     loop k,v in n -> iter.nv {
-        val want = own@k || (block && fields.block@k) || fields.common@k
+        val want = own[k] || (block && fields.block[k]) || fields.common[k]
         ifs {
             !want => err(loc, to.stringf("unknown field : %s", k))
             is(want, :table) => check_group(loc, k, v, want)
             else => {
-                val f = kind@want
+                val f = kind[want]
                 f(loc, k, v)
             }
         }
@@ -240,14 +240,14 @@ func check_fields (loc, n, own, block) {
 }
 
 func check_text (loc, n) {
-    if (#n != 1) || !is(n@0, :bytes) {
+    if (#n != 1) || !is(n[0], :bytes) {
         err(loc, "expected a single string")
     }
 }
 
 func check_kids (loc, n) {
     loop i in #n {
-        check_block(sub(loc, i, n@i), n@i)
+        check_block(sub(loc, i, n[i]), n[i])
     }
 }
 
@@ -258,7 +258,7 @@ func check_block (loc, n) {
     if !(is(n, :table) && (tag(n) != nil)) {
         err(loc, "expected a block")
     }
-    val own = blocks@(tag(n))
+    val own = blocks[tag(n)]
     if own == nil {
         err(loc, to.stringf("unknown block : %t", tag(n)))
     }
@@ -267,8 +267,8 @@ func check_block (loc, n) {
         is(n, :text) => check_text(loc, n)
         is(n, :image) => {
             check_text(loc, n)
-            if io.open(n@0) == nil {
-                err(loc, "file not found : " ++ n@0)
+            if io.open(n[0]) == nil {
+                err(loc, "file not found : " ++ n[0])
             }
         }
         is(n, :Box) => {
@@ -295,7 +295,7 @@ func check (doc) {
     check_fields(":Slides", doc, fields.Slides, false)
     var n = 0
     loop i in #doc {
-        val s = doc@i
+        val s = doc[i]
         ifs {
             is(s, :Slide) => {
                 set n = n + 1
@@ -306,7 +306,7 @@ func check (doc) {
                 check_fields(me, s, fields.Section, false)
                 kind.str(me, "title", s.title)
                 loop j in #s {
-                    val ss = s@j
+                    val ss = s[j]
                     if !is(ss, :Slide) {
                         err(to.stringf("%s > %d", me, j), "expected :Slide")
                     }
@@ -424,7 +424,7 @@ func shift (f, dx, dy) {
     set f.y = f.y + dy
     if f.lines {
         loop i in #f.lines {
-            val l = f.lines@i
+            val l = f.lines[i]
             set l.x = l.x + dx
             set l.y = l.y + dy
             set l.px = l.px + dx
@@ -432,7 +432,7 @@ func shift (f, dx, dy) {
     }
     if f.dots {
         loop i in #f.dots {
-            val d = f.dots@i
+            val d = f.dots[i]
             set d.x = d.x + dx
             set d.y = d.y + dy
         }
@@ -443,7 +443,7 @@ func shift (f, dx, dy) {
     }
     if f.kids {
         loop i in #f.kids {
-            shift(f.kids@i, dx, dy)
+            shift(f.kids[i], dx, dy)
         }
     }
 }
@@ -466,12 +466,12 @@ func points (file, h) {
     val hh = math.max(2, math.floor(h))
     ;; keyed by a tag: a text is a key by identity
     val name = if file => to.tag(file, :hash) => :default
-    if !pts@name {
-        set pts@name = []
+    if !pts[name] {
+        set pts[name] = []
     }
-    val bysize = pts@name       ;; of this font: line height -> point size
-    if bysize@hh {
-        return bysize@hh
+    val bysize = pts[name]       ;; of this font: line height -> point size
+    if bysize[hh] {
+        return bysize[hh]
     }
     pencil_font(file)
     var pt = math.max(1, (hh*hh) // cell_h(hh))
@@ -479,7 +479,7 @@ func points (file, h) {
         until (pt <= 1) || (cell_h(pt) <= hh)
         set pt = pt - 1
     }
-    set bysize@hh = pt
+    set bysize[hh] = pt
     pt
 }
 
@@ -509,7 +509,7 @@ func pieces (str, sep) {
 func blanks (s) {
     var n = 0
     loop {
-        until s@n != ' '
+        until s[n] != ' '
         set n = n + 1
     }
     n
@@ -523,11 +523,11 @@ func wrap (str, file, h, maxw, wraps) {
     val pars = pieces(str, "\n")
     if !wraps {
         loop i in #pars {
-            val l = pars@i
-            set out.lines@+ = [ s=l, w=text_w(pt, l), dx=0 ]
+            val l = pars[i]
+            set out.lines[+] = [ s=l, w=text_w(pt, l), dx=0 ]
         }
         loop i in #out.lines {
-            set out.w = math.max(out.w, out.lines@i.w)
+            set out.w = math.max(out.w, out.lines[i].w)
         }
         set out.h = #out.lines * pitch
         return out
@@ -535,30 +535,30 @@ func wrap (str, file, h, maxw, wraps) {
     val one = text_w(pt, "xx")
     loop i in #pars {
         ;; the blanks that start a line are kept, as an indentation
-        val ind = blanks(pars@i)
+        val ind = blanks(pars[i])
         val dx = if ind == 0 => 0 =>
             (text_w(pt, "x" ++ vector.repeat(" ", ind) ++ "x") - one)
-        val words = (pars@i, " ") -> iter.slices -> filter \{ #it > 0 }
+        val words = (pars[i], " ") -> iter.slices -> filter \{ #it > 0 }
                                   -> map \{ data.copy(it) } -> to.vector
         var cur = ""
         var curw = 0
         loop j in #words {
-            val word = words@j
+            val word = words[j]
             val try = if #cur == 0 => word => (cur ++ " " ++ word)
             val w = dx + text_w(pt, try)
             if (w <= maxw) || (#cur == 0) {
                 set cur = try
                 set curw = w
             } else {
-                set out.lines@+ = [ s=cur, w=curw, dx=dx ]
+                set out.lines[+] = [ s=cur, w=curw, dx=dx ]
                 set cur = word
                 set curw = dx + text_w(pt, word)
             }
         }
-        set out.lines@+ = [ s=cur, w=curw, dx=(if #cur == 0 => 0 => dx) ]
+        set out.lines[+] = [ s=cur, w=curw, dx=(if #cur == 0 => 0 => dx) ]
     }
     loop i in #out.lines {
-        set out.w = math.max(out.w, out.lines@i.w)
+        set out.w = math.max(out.w, out.lines[i].w)
     }
     set out.h = #out.lines * pitch
     out
@@ -587,17 +587,17 @@ func rich_parse (line) {
     }
     val flush = \(seg) {
         if #cur > 0 {
-            set segs@+ = [ s=cur, k=seg ]
+            set segs[+] = [ s=cur, k=seg ]
             set cur = data.copy("")
         }
     }
     loop {
         until k >= n
-        val c = line@k              ;; a byte
-        val d = line@(k+1)          ;; the next byte, or nil
+        val c = line[k]              ;; a byte
+        val d = line[k+1]          ;; the next byte, or nil
         ifs {
             (c == '\\') && ((d == '*') || (d == '`') || (d == '\\')) => {
-                set cur@+ = d
+                set cur[+] = d
                 set k = k + 2
             }
             c == '`' => {
@@ -606,8 +606,8 @@ func rich_parse (line) {
                 flush(face())
                 set k = k + 1
                 loop {
-                    until (k >= n) || (line@k == '`')
-                    set cur@+ = line@k
+                    until (k >= n) || (line[k] == '`')
+                    set cur[+] = line[k]
                     set k = k + 1
                 }
                 flush(:m)
@@ -624,7 +624,7 @@ func rich_parse (line) {
                 set k = k + 1
             }
             else => {
-                set cur@+ = c
+                set cur[+] = c
                 set k = k + 1
             }
         }
@@ -669,18 +669,18 @@ func rich (str, st, h, maxw) {
     val reg = [ file=st.file, b=false, i=false ]
     val sp = tw(reg, pt, "x x") - tw(reg, pt, "xx")
     loop i in #pars {
-        val segs = rich_parse(pars@i)
+        val segs = rich_parse(pars[i])
         if !st.wrap {
             ;; the line as written
             val row = []
             var w = 0
             loop j in #segs {
-                val g = segs@j
+                val g = segs[j]
                 val fn = rich_font(st, g.k)
-                set row@+ = [ s=g.s, fn=fn, dx=w ]
+                set row[+] = [ s=g.s, fn=fn, dx=w ]
                 set w = w + tw(fn, pt, g.s)
             }
-            set out.lines@+ = [ runs=row, w=w, dx=0 ]
+            set out.lines[+] = [ runs=row, w=w, dx=0 ]
             skip
         }
         ;; the words, each a list of pieces of one font, and the
@@ -688,63 +688,63 @@ func rich (str, st, h, maxw) {
         val words = []
         var word = []
         loop j in #segs {
-            val g = segs@j
+            val g = segs[j]
             val fn = rich_font(st, g.k)
             var piece = data.copy("")
             loop _, ch in g.s {         ;; each byte
                 if ch == ' ' {
                     if #piece > 0 {
-                        set word@+ = [ s=piece, fn=fn ]
+                        set word[+] = [ s=piece, fn=fn ]
                         set piece = data.copy("")
                     }
                     if #word > 0 {
-                        set words@+ = word
+                        set words[+] = word
                         set word = []
                     }
                 } else {
-                    set piece@+ = ch
+                    set piece[+] = ch
                 }
             }
             if #piece > 0 {
-                set word@+ = [ s=piece, fn=fn ]
+                set word[+] = [ s=piece, fn=fn ]
             }
         }
         if #word > 0 {
-            set words@+ = word
+            set words[+] = word
         }
         var text = data.copy("")
         loop j in #segs {
-            set text = text ++ segs@j.s
+            set text = text ++ segs[j].s
         }
         val lead = blanks(text)
         val indent = lead * sp
         var runs = []
         var x = indent
         loop j in #words {
-            val wd = words@j
+            val wd = words[j]
             var ww = 0
             loop q in #wd {
-                set wd@q.w = tw(wd@q.fn, pt, wd@q.s)
-                set ww = ww + wd@q.w
+                set wd[q].w = tw(wd[q].fn, pt, wd[q].s)
+                set ww = ww + wd[q].w
             }
             if #runs > 0 {
                 if x + sp + ww <= maxw {
                     set x = x + sp
                 } else {
-                    set out.lines@+ = [ runs=runs, w=x, dx=0 ]
+                    set out.lines[+] = [ runs=runs, w=x, dx=0 ]
                     set runs = []
                     set x = indent
                 }
             }
             loop q in #wd {
-                set runs@+ = [ s=wd@q.s, fn=wd@q.fn, dx=x ]
-                set x = x + wd@q.w
+                set runs[+] = [ s=wd[q].s, fn=wd[q].fn, dx=x ]
+                set x = x + wd[q].w
             }
         }
-        set out.lines@+ = [ runs=runs, w=(if #runs > 0 => x => 0), dx=0 ]
+        set out.lines[+] = [ runs=runs, w=(if #runs > 0 => x => 0), dx=0 ]
     }
     loop i in #out.lines {
-        set out.w = math.max(out.w, out.lines@i.w)
+        set out.w = math.max(out.w, out.lines[i].w)
     }
     set out.h = #out.lines * pitch
     out
@@ -763,7 +763,7 @@ func text_block (str, n, st, h, maxw) {
 ;; (x,y): `ax` aligns the lines inside the block.
 func lines_at (blk, x, y, ax) {
     loop i in #blk.lines {
-        val l = blk.lines@i
+        val l = blk.lines[i]
         set l.x = math.floor(x + ax*(blk.w - l.w) + l.dx)
         set l.y = math.floor(y + i*blk.pitch)
         ;; the point of the line that pico anchors, with its horizontal
@@ -812,7 +812,7 @@ func lay_image (L, n, R, up, loc, fill) {
     val st = style(up, n)
     val rect = n.rect
     val I = shrink(R, own_pad(L, n))
-    val d = pico.get.image(n@0)
+    val d = pico.get.image(n[0])
     val rw = !fill && rect && rect.w
     val rh = !fill && rect && rect.h
     var w
@@ -839,7 +839,7 @@ func lay_image (L, n, R, up, loc, fill) {
     val x, y = place(I, w, h, rect, st.anchor, :C)
     [
         x=R.x, y=R.y, w=R.w, h=R.h, bg=own_bg(n), step=st.step,
-        img=[ path=n@0, x=math.floor(x), y=math.floor(y),
+        img=[ path=n[0], x=math.floor(x), y=math.floor(y),
               w=math.max(1,math.floor(w)), h=math.max(1,math.floor(h)) ],
     ]
 }
@@ -874,7 +874,7 @@ func kid (L, n, st, i) {
     k
 }
 
-;; Splits `I` among the blocks `n@from..`, in a row or in a column.
+;; Splits `I` among the blocks of `n` from `from` on, in a row or in a column.
 func lay_split (L, n, from, I, st, loc, row) {
     val kids = []
     val cnt = #n - from
@@ -884,19 +884,19 @@ func lay_split (L, n, from, I, st, loc, row) {
     val gap = st.gap * L.H
     var sum = 0
     loop i in (from, #n) {
-        set sum = sum + span(n@i)
+        set sum = sum + span(n[i])
     }
     val all = (if row => I.w => I.h) - gap*(cnt-1)
     var pos = if row => I.x => I.y
     loop i in (from, #n) {
-        val k = n@i
+        val k = n[i]
         val len = all * span(k) / sum
         val R = if row {
             [ x=pos, y=I.y, w=len, h=I.h ]
         } else {
             [ x=I.x, y=pos, w=I.w, h=len ]
         }
-        set kids@+ = lay(L, k, R, kid(L, n, st, i-from), sub(loc, i, k))
+        set kids[+] = lay(L, k, R, kid(L, n, st, i-from), sub(loc, i, k))
         set pos = pos + len + gap
     }
     kids
@@ -939,7 +939,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
     val out = [ x=x, y=y, w=0, h=0, bg=nil, kids=[], dots=[], fg=st.fg, step=st.step ]
     var cy = y
     loop i in #n {
-        val k = n@i
+        val k = n[i]
         val me = sub(loc, i, k)
         val cst = kid(L, n, st, i)
         val inner = is(k, :List)  ;; a list inside the list
@@ -949,7 +949,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
         var first = line        ;; the height of the first line of the item
         ifs {
             is(k, :text) => {
-                val str = if is(k, :bytes) => k => k@0
+                val str = if is(k, :bytes) => k => k[0]
                 val ist = style(cst, k)
                 if is(k, :table) && k.rect {
                     err(me, "rect is not supported in a text of a :List")
@@ -1000,9 +1000,9 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
         if written && !inner {
             ;; a written marker, aligned to the right of its space, in the
             ;; color of the text of the item
-            val b = marks@nmark
+            val b = marks[nmark]
             lines_at(b, x + labw - b.w, cy, 1)
-            set out.kids@+ = [
+            set out.kids[+] = [
                 x=x, y=cy, w=labw, h=b.h, bg=nil, step=cst.step,
                 lines=b.lines, pt=b.pt, fg=(f.fg || st.fg), file=st.file,
             ]
@@ -1010,7 +1010,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
         }
         if (mark == :dot) && !inner {
             val d = math.max(2, math.floor(line * 0.3))
-            set out.dots@+ = [
+            set out.dots[+] = [
                 step = cst.step,
                 fg = f.fg || st.fg,     ;; the color of the text of the item
                 x = math.floor(x + (indent-d)/2),
@@ -1018,7 +1018,7 @@ func lay_list_at (L, n, st, x, y, maxw, Hc, loc) {
                 d = d,
             ]
         }
-        set out.kids@+ = f
+        set out.kids[+] = f
         set out.w = math.max(out.w, indent + f.w)
         set cy = cy + f.h + gap
     }
@@ -1045,8 +1045,8 @@ func lay_toc (L, sec, up, loc) {
     val dim = pico.color.mix(up.fg, up.bg)
     val list = :List [ anchor=:C ]
     loop i in #L.sections {
-        val title = L.sections@i
-        set list@+ = if i == sec => title => :text [ title, color=[fg=dim] ]
+        val title = L.sections[i]
+        set list[+] = if i == sec => title => :text [ title, color=[fg=dim] ]
     }
     lay_slide(L, :Slide [ list ], up, loc)
 }
@@ -1068,7 +1068,7 @@ func lay_box (L, n, R, up, loc, fill) {
     [
         x=B.x, y=B.y, w=B.w, h=B.h, bg=own_bg(n), step=st.step,
         border=border,
-        kids=[ lay(L, n@0, I, kid(L, n, st, 0), sub(loc, 0, n@0)) ],
+        kids=[ lay(L, n[0], I, kid(L, n, st, 0), sub(loc, 0, n[0])) ],
     ]
 }
 
@@ -1080,7 +1080,7 @@ func lay (L, n, R, up, loc) {
     }
     val me = loc
     ifs {
-        is(n, :text)  => lay_text(L, n@0, n, R, up, me)
+        is(n, :text)  => lay_text(L, n[0], n, R, up, me)
         is(n, :image) => lay_image(L, n, R, up, me, false)
         is(n, :List)  => lay_list(L, n, R, up, me)
         is(n, :Box)   => lay_box(L, n, R, up, me, false)
@@ -1109,7 +1109,7 @@ func lay_slide (L, n, up, loc) {
     var top = I.y
     if n.title != nil {
         val tn = if is(n.title, :table) => n.title => nil
-        val str = if tn => tn@0 => n.title
+        val str = if tn => tn[0] => n.title
         val tst = style(st, nil)
         if !(tn && tn.font && tn.font.size) {
             set tst.size = st.size * dflt.title
@@ -1125,7 +1125,7 @@ func lay_slide (L, n, up, loc) {
         }
         val ax = anc(tts.anchor)
         lines_at(blk, I.x + ax*(I.w-blk.w), I.y, ax)
-        set out.kids@+ = [
+        set out.kids[+] = [
             x=I.x, y=I.y, w=I.w, h=blk.h, bg=own_bg(tn), step=0,
             lines=blk.lines, pt=blk.pt, fg=tts.fg, file=tts.file,
         ]
@@ -1139,7 +1139,7 @@ func lay_slide (L, n, up, loc) {
     set st.pad = 0
     val kids = lay_split(L, n, 0, body, st, loc, false)
     loop i in #kids {
-        set out.kids@+ = kids@i
+        set out.kids[+] = kids[i]
     }
     set out.steps = L.ctr
     out
@@ -1154,10 +1154,10 @@ func flat (L, doc) {
     val base = style(root(), doc)
     var num = 0             ;; the slides that the document writes
     loop i in #doc {
-        val s = doc@i
+        val s = doc[i]
         if is(s, :Slide) {
             set num = num + 1
-            set out@+ = [ n=s, up=base, section=nil, loc=to.stringf("slide %d", num) ]
+            set out[+] = [ n=s, up=base, section=nil, loc=to.stringf("slide %d", num) ]
         } else {
             val sst = style(base, s)
             val sec = #L.sections
@@ -1165,14 +1165,14 @@ func flat (L, doc) {
             ;; says `toc=false` (#56)
             val toc = if s.toc != nil => s.toc => (doc.toc != false)
             if toc {
-                set out@+ = [ toc=true, up=sst, section=sec,
+                set out[+] = [ toc=true, up=sst, section=sec,
                               loc=to.stringf("contents of section %d", sec+1) ]
             }
             loop j in #s {
                 set num = num + 1
-                set out@+ = [ n=s@j, up=sst, section=sec, loc=to.stringf("slide %d", num) ]
+                set out[+] = [ n=s[j], up=sst, section=sec, loc=to.stringf("slide %d", num) ]
             }
-            set L.sections@+ = s.title
+            set L.sections[+] = s.title
         }
     }
     out
@@ -1216,7 +1216,7 @@ func ops_frame (V, f) {
     val H = V.H
     val ops = []
     if f.bg != nil {
-        set ops@+ = [ pen=[ color=f.bg, shape=&[style=:fill] ],
+        set ops[+] = [ pen=[ color=f.bg, shape=&[style=:fill] ],
                       rect=pct(V, f.x, f.y, f.w, f.h) ]
     }
     if f.border {
@@ -1224,26 +1224,26 @@ func ops_frame (V, f) {
         val b = f.border
         val bx = math.max(b.w/W, 1/V.CW) * W
         val by = math.max(b.w/H, 1/V.CH) * H
-        set ops@+ = [ pen=[ color=b.color, shape=&[style=:fill] ],
+        set ops[+] = [ pen=[ color=b.color, shape=&[style=:fill] ],
                       rect=pct(V, f.x, f.y, f.w, by) ]
-        set ops@+ = [ rect=pct(V, f.x, f.y+f.h-by, f.w, by) ]
-        set ops@+ = [ rect=pct(V, f.x, f.y, bx, f.h) ]
-        set ops@+ = [ rect=pct(V, f.x+f.w-bx, f.y, bx, f.h) ]
+        set ops[+] = [ rect=pct(V, f.x, f.y+f.h-by, f.w, by) ]
+        set ops[+] = [ rect=pct(V, f.x, f.y, bx, f.h) ]
+        set ops[+] = [ rect=pct(V, f.x+f.w-bx, f.y, bx, f.h) ]
     }
     if f.img {
         val i = f.img
-        set ops@+ = [ img=i.path, rect=pct(V, i.x, i.y, i.w, i.h) ]
+        set ops[+] = [ img=i.path, rect=pct(V, i.x, i.y, i.w, i.h) ]
     }
     if f.lines {
-        set ops@+ = [ pen=[ color=f.fg,
+        set ops[+] = [ pen=[ color=f.fg,
             text=[font=(f.file || true), smooth=true, bold=false, italic=false] ] ]
         loop i in #f.lines {
-            val l = f.lines@i
+            val l = f.lines[i]
             if l.runs {
                 loop j in #l.runs {
-                    val r = l.runs@j
+                    val r = l.runs[j]
                     if #r.s > 0 {
-                        set ops@+ = [
+                        set ops[+] = [
                             pen = [ text=[font=(r.fn.file || true), smooth=true,
                                           bold=r.fn.b, italic=r.fn.i] ],
                             s   = r.s,
@@ -1253,7 +1253,7 @@ func ops_frame (V, f) {
                 }
             } else {
                 if #l.s > 0 {
-                    set ops@+ = [ s=l.s, pos=['%',
+                    set ops[+] = [ s=l.s, pos=['%',
                         x=l.px/W, y=l.y/H, h=f.pt/H, anchor=[x=l.ax, y=0]] ]
                 }
             }
@@ -1269,7 +1269,7 @@ func ops_dot (V, d) {
 
 func paint (ops) {
     loop i in #ops {
-        val o = ops@i
+        val o = ops[i]
         if o.pen {
             pico.set.pencil(o.pen)
         }
@@ -1288,9 +1288,9 @@ func paint (ops) {
 task Shown (step, make, V, x) {
     loop {
         ::hidden::
-        await :step until it@0 >= step
+        await :step until it[0] >= step
         ::shown::
-        watching :step until it@0 < step {
+        watching :step until it[0] < step {
             loop {
                 pin ops = make(V, x)
                 watching :world {
@@ -1312,13 +1312,13 @@ task Frame (V, f) {
     spawn @shown Shown(f.step, ops_frame, V, f)
     if f.dots {
         loop i in #f.dots {
-            spawn @shown Shown(f.dots@i.step, ops_dot, V, f.dots@i)
+            spawn @shown Shown(f.dots[i].step, ops_dot, V, f.dots[i])
         }
     }
     pin kids = tasks()
     if f.kids {
         loop i in #f.kids {
-            spawn @kids Frame(V, f.kids@i)
+            spawn @kids Frame(V, f.kids[i])
         }
     }
     await false
@@ -1335,7 +1335,7 @@ func world (doc, fit) {
     var w = win.w
     var h = win.h
     if doc.aspect {
-        val a = doc.aspect@0 / doc.aspect@1
+        val a = doc.aspect[0] / doc.aspect[1]
         if w/h > a {
             set w = math.floor(h*a)
         } else {
@@ -1390,7 +1390,7 @@ task Play (doc, fit) {
                 false
             } with {
                 loop {
-                    pin slide = spawn Frame(V, frames@cur)
+                    pin slide = spawn Frame(V, frames[cur])
                     emit :step [step]
                     val go = loop e on :key.dn {
                         val k = e.key
@@ -1398,7 +1398,7 @@ task Play (doc, fit) {
                         ifs {
                             (k ?? :Arrow.Right) || (k ?? :Arrow.Down) || (k ?? :Space) || (k ?? :Page.Down) => {
                                 ifs {
-                                    step < frames@cur.steps => {
+                                    step < frames[cur].steps => {
                                         set step = step + 1
                                         emit :step [step]
                                     }
@@ -1417,7 +1417,7 @@ task Play (doc, fit) {
                                     }
                                     cur > 0 => {
                                         set cur = cur - 1
-                                        set step = frames@cur.steps
+                                        set step = frames[cur].steps
                                         break :go
                                     }
                                 }
@@ -1429,7 +1429,7 @@ task Play (doc, fit) {
                             }
                             (k ?? :End) => {
                                 set cur = last
-                                set step = frames@cur.steps
+                                set step = frames[cur].steps
                                 break :go
                             }
                             (k ?? :Escape) || (c == 'q') => {
@@ -1457,8 +1457,8 @@ task Export (doc, prefix) {
     val frames = laid.slides
     pin V = [ W=w, H=h, CW=w, CH=h ]
     loop i in #frames {
-        pin slide = spawn Frame(V, frames@i)
-        emit :step [frames@i.steps]
+        pin slide = spawn Frame(V, frames[i])
+        emit :step [frames[i].steps]
         ;; the world holds a drawing from its `:draw` until the clear of
         ;; the next frame, which comes after `:frame`
         await :draw

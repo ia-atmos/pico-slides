@@ -18,7 +18,7 @@ func Cover (title, author) {
 func TextAndList (title, text, items) {
     val list = :List []
     loop i in #items {
-        set list@+ = items@i
+        set list[+] = items[i]
     }
     :Slide [ title=title,
         :Row [ :text [text, anchor=:W, wrap=true], list ],
